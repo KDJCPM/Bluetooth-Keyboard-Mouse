@@ -131,6 +131,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         content.addView(banner, bannerLp);
 
         keyboard = new HidKeyboardView(this, input);
+        keyboard.setFixedAspect(true);
         touchpad = new TouchpadView(this, input, prefs);
         touchpad.setFullscreen(false);
         touchpadPane = Ui.column(this);

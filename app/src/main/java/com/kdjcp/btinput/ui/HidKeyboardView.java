@@ -86,6 +86,7 @@ public final class HidKeyboardView extends View {
     private boolean captureMode;
     private CaptureListener captureListener;
     private float scale = 1f;
+    private boolean fixedAspect;
 
     public HidKeyboardView(Context context, HidInput input) {
         super(context);
@@ -245,6 +246,12 @@ public final class HidKeyboardView extends View {
         invalidate();
     }
 
+    public void setFixedAspect(boolean fixedAspect) {
+        this.fixedAspect = fixedAspect;
+        layoutKeys(getWidth(), getHeight());
+        invalidate();
+    }
+
     private boolean isSymbolLayer() {
         return symbolLayer;
     }
@@ -278,27 +285,38 @@ public final class HidKeyboardView extends View {
         int padding = Ui.dp(getContext(), 6);
         float gap = Ui.dpf(getContext(), 4);
 
-        float outer = Ui.dpf(getContext(), 8);
-        float maxW = width - outer * 2f;
-        float maxH = height - outer * 2f;
-        if (maxW <= 1 || maxH <= 1) {
-            return;
+        float panelW;
+        float panelH;
+        float panelLeft;
+        float panelTop;
+        if (fixedAspect) {
+            float outer = Ui.dpf(getContext(), 8);
+            float maxW = width - outer * 2f;
+            float maxH = height - outer * 2f;
+            if (maxW <= 1 || maxH <= 1) {
+                return;
+            }
+            float fitW = maxW;
+            float fitH = fitW / KEYBOARD_ASPECT;
+            if (fitH > maxH) {
+                fitH = maxH;
+                fitW = fitH * KEYBOARD_ASPECT;
+            }
+            panelW = fitW * BASE_FIT * scale;
+            panelH = panelW / KEYBOARD_ASPECT;
+            if (panelW > maxW || panelH > maxH) {
+                float factor = Math.min(maxW / panelW, maxH / panelH);
+                panelW *= factor;
+                panelH *= factor;
+            }
+            panelLeft = (width - panelW) / 2f;
+            panelTop = (height - panelH) / 2f;
+        } else {
+            panelW = width;
+            panelH = height;
+            panelLeft = 0;
+            panelTop = 0;
         }
-        float fitW = maxW;
-        float fitH = fitW / KEYBOARD_ASPECT;
-        if (fitH > maxH) {
-            fitH = maxH;
-            fitW = fitH * KEYBOARD_ASPECT;
-        }
-        float panelW = fitW * BASE_FIT * scale;
-        float panelH = panelW / KEYBOARD_ASPECT;
-        if (panelW > maxW || panelH > maxH) {
-            float factor = Math.min(maxW / panelW, maxH / panelH);
-            panelW *= factor;
-            panelH *= factor;
-        }
-        float panelLeft = (width - panelW) / 2f;
-        float panelTop = (height - panelH) / 2f;
         panel.set(panelLeft, panelTop, panelLeft + panelW, panelTop + panelH);
 
         float contentHeight = panelH - padding * 2f;
