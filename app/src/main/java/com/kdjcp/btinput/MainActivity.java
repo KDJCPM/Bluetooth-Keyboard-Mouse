@@ -52,7 +52,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
 
     private HidKeyboardView keyboard;
     private TouchpadView touchpad;
-    private FrameLayout touchpadPane;
+    private LinearLayout touchpadPane;
     private SplitPaneLayout split;
 
     private TextView statusTitle;
@@ -61,7 +61,6 @@ public final class MainActivity extends android.app.Activity implements HidManag
     private View statusDot;
     private ToolButton keyboardTool;
     private ToolButton touchpadTool;
-    private LinearLayout keyboardSizeRow;
     private TextView statusHeaderPill;
 
     private boolean pendingDiscoverable;
@@ -132,20 +131,15 @@ public final class MainActivity extends android.app.Activity implements HidManag
         content.addView(banner, bannerLp);
 
         keyboard = new HidKeyboardView(this, input);
-        keyboard.setFixedAspect(true);
         touchpad = new TouchpadView(this, input, prefs);
         touchpad.setFullscreen(false);
-        touchpadPane = new FrameLayout(this);
-        touchpadPane.addView(touchpad, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        touchpadPane = Ui.column(this);
+        touchpadPane.addView(touchpad, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         MouseButtonBar mouseBar = new MouseButtonBar(this, input);
-        FrameLayout.LayoutParams mouseBarLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58),
-                Gravity.BOTTOM);
-        mouseBarLp.leftMargin = Ui.dp(this, 8);
-        mouseBarLp.rightMargin = Ui.dp(this, 8);
-        mouseBarLp.bottomMargin = Ui.dp(this, 6);
+        LinearLayout.LayoutParams mouseBarLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58));
+        mouseBarLp.topMargin = Ui.dp(this, 6);
         touchpadPane.addView(mouseBar, mouseBarLp);
         split = new SplitPaneLayout(this, keyboard, touchpadPane);
         LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(
@@ -519,8 +513,8 @@ public final class MainActivity extends android.app.Activity implements HidManag
         keyboard.setVisibility(kb ? View.VISIBLE : View.GONE);
         touchpad.setVisibility(tp ? View.VISIBLE : View.GONE);
         touchpadPane.setVisibility(tp ? View.VISIBLE : View.GONE);
-        split.setConfiguration(prefs.touchpadSide(), prefs.keyboardScale());
-        updateKeyboardAlignment();
+        split.setConfiguration(prefs.touchpadSide(), prefs.keyboardScale(),
+                prefs.touchpadScale());
         updateToolStates();
     }
 
@@ -538,7 +532,6 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 if (!setKeyboardVisible(checked)) {
                     buttonView.setChecked(true);
                 }
-                updateKeyboardSizeRowVisibility();
             });
         }
         body.addView(keyboardRow);
@@ -551,7 +544,6 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 if (!setTouchpadVisible(checked)) {
                     buttonView.setChecked(true);
                 }
-                updateKeyboardSizeRowVisibility();
             });
         }
         body.addView(touchpadRow);
@@ -616,8 +608,19 @@ public final class MainActivity extends android.app.Activity implements HidManag
                     }));
         }
         body.addView(keyboardSize);
-        keyboardSizeRow = keyboardSize;
-        updateKeyboardSizeRowVisibility();
+
+        LinearLayout touchpadSize = Ui.seekRow(this, "触摸板大小", 60, 140,
+                Math.round(prefs.touchpadScale() * 100), "%");
+        SeekBar touchpadBar = Ui.seekBarInRow(touchpadSize);
+        TextView touchpadValue = Ui.seekValueInRow(touchpadSize);
+        if (touchpadBar != null) {
+            touchpadBar.setOnSeekBarChangeListener(simpleSeek(touchpadSize,
+                    touchpadValue, percent -> {
+                        prefs.setTouchpadScale(percent / 100f);
+                        applyVisibility();
+                    }));
+        }
+        body.addView(touchpadSize);
 
         LinearLayout sensitivity = Ui.seekRow(this, "触摸板灵敏度", 40, 250,
                 Math.round(prefs.sensitivity() * 100), "%");
@@ -643,10 +646,12 @@ public final class MainActivity extends android.app.Activity implements HidManag
             prefs.setShowTouchpad(true);
             prefs.setTouchpadSide(Prefs.SIDE_TOP);
             prefs.setKeyboardScale(1f);
+            prefs.setTouchpadScale(1f);
             prefs.setSensitivity(1f);
             applyVisibility();
             refreshSides.run();
             if (keyboardBar != null) keyboardBar.setProgress(100 - 60);
+            if (touchpadBar != null) touchpadBar.setProgress(100 - 60);
             if (sensitivityBar != null) sensitivityBar.setProgress(100 - 40);
             if (keyboardSwitch != null) keyboardSwitch.setChecked(true);
             if (touchpadSwitch != null) touchpadSwitch.setChecked(true);
@@ -668,25 +673,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
             if (openSheet == d) {
                 openSheet = null;
             }
-            keyboardSizeRow = null;
         });
-    }
-
-    private void updateKeyboardAlignment() {
-        if (keyboard == null) {
-            return;
-        }
-        boolean both = prefs.showKeyboard() && prefs.showTouchpad();
-        keyboard.setFixedAspect(!both);
-        keyboard.setPanelAlignment(HidKeyboardView.ALIGN_CENTER,
-                HidKeyboardView.ALIGN_CENTER);
-    }
-
-    private void updateKeyboardSizeRowVisibility() {
-        if (keyboardSizeRow != null) {
-            keyboardSizeRow.setVisibility(prefs.showKeyboard() && prefs.showTouchpad()
-                    ? View.VISIBLE : View.GONE);
-        }
     }
 
     private SeekBar.OnSeekBarChangeListener simpleSeek(LinearLayout row,
@@ -977,7 +964,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         body.addView(Ui.spacer(this, 12));
-        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.7.0 · GitHub Actions 构建",
+        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.3.1 · GitHub Actions 构建",
                 10.5f, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         body.addView(version);
@@ -1035,7 +1022,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                         + "4. 连接后，主机不需要安装任何软件，键盘和相对鼠标直接可用。\n\n"
                         + "普通模式\n"
                         + "· 工具栏可开关键盘/触摸板，布局里可把触摸板放到键盘的上/下/左/右。\n"
-                        + "· 键盘固定宽高比，一边贴触摸板、对边贴工作区外缘；“键盘大小”滑杆移动分割线。\n"
+                        + "· 两个大小滑块分别调整键盘和触摸板比例。\n"
                         + "· 触摸板：单指移动；长按 300ms 后移动为按住左键拖动；双指滚动；双指轻点右键；三指轻点中键。\n"
                         + "· 触摸板下方有左键/中键/右键；中键上滑动进入滚动，滑出按钮也不会中断。\n\n"
                         + "悬浮模式\n"
@@ -1073,7 +1060,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
         LinearLayout body = Ui.column(this);
         TextView text = Ui.text(this,
-                "蓝牙键盘鼠标 v1.7.0\n\n"
+                "蓝牙键盘鼠标 v1.3.1\n\n"
                         + "使用 Android BluetoothHidDevice 注册标准 HID 设备，"
                         + "同时提供键盘（Report ID 1，6KRO）和相对鼠标（Report ID 2，5 键 + 滚轮）。\n\n"
                         + "主机端无需安装任何客户端，只需系统蓝牙配对。\n\n"

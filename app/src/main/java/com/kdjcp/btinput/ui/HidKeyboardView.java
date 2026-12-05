@@ -34,11 +34,6 @@ public final class HidKeyboardView extends View {
     private static final int KIND_LAYER = 3;
     private static final int KIND_LANG = 4;
     private static final int KIND_MOD = 5;
-    private static final float KEYBOARD_ASPECT = 1.55f;
-    private static final float BASE_FIT = 1f;
-    public static final int ALIGN_START = 0;
-    public static final int ALIGN_CENTER = 1;
-    public static final int ALIGN_END = 2;
 
     private static final class Key {
         int kind = KIND_KEY;
@@ -88,10 +83,6 @@ public final class HidKeyboardView extends View {
     private Runnable repeatRunnable;
     private boolean captureMode;
     private CaptureListener captureListener;
-    private float scale = 1f;
-    private boolean fixedAspect;
-    private int horizontalAlign = ALIGN_CENTER;
-    private int verticalAlign = ALIGN_CENTER;
 
     public HidKeyboardView(Context context, HidInput input) {
         super(context);
@@ -245,25 +236,6 @@ public final class HidKeyboardView extends View {
         captureListener = listener;
     }
 
-    public void setScale(float scale) {
-        this.scale = Math.max(0.4f, Math.min(1.3f, scale));
-        layoutKeys(getWidth(), getHeight());
-        invalidate();
-    }
-
-    public void setFixedAspect(boolean fixedAspect) {
-        this.fixedAspect = fixedAspect;
-        layoutKeys(getWidth(), getHeight());
-        invalidate();
-    }
-
-    public void setPanelAlignment(int horizontal, int vertical) {
-        horizontalAlign = horizontal;
-        verticalAlign = vertical;
-        layoutKeys(getWidth(), getHeight());
-        invalidate();
-    }
-
     private boolean isSymbolLayer() {
         return symbolLayer;
     }
@@ -291,58 +263,12 @@ public final class HidKeyboardView extends View {
     }
 
     private void layoutKeys(int width, int height) {
-        if (rows.isEmpty() || width <= 0 || height <= 0) {
+        if (rows.isEmpty()) {
             return;
         }
         int padding = Ui.dp(getContext(), 6);
         float gap = Ui.dpf(getContext(), 4);
-
-        float panelW;
-        float panelH;
-        float panelLeft;
-        float panelTop;
-        if (fixedAspect) {
-            float maxW = width;
-            float maxH = height;
-            if (maxW <= 1 || maxH <= 1) {
-                return;
-            }
-            float fitW = maxW;
-            float fitH = fitW / KEYBOARD_ASPECT;
-            if (fitH > maxH) {
-                fitH = maxH;
-                fitW = fitH * KEYBOARD_ASPECT;
-            }
-            panelW = fitW * BASE_FIT * scale;
-            panelH = panelW / KEYBOARD_ASPECT;
-            if (panelW > maxW || panelH > maxH) {
-                float factor = Math.min(maxW / panelW, maxH / panelH);
-                panelW *= factor;
-                panelH *= factor;
-            }
-            if (horizontalAlign == ALIGN_START) {
-                panelLeft = 0;
-            } else if (horizontalAlign == ALIGN_END) {
-                panelLeft = width - panelW;
-            } else {
-                panelLeft = (width - panelW) / 2f;
-            }
-            if (verticalAlign == ALIGN_START) {
-                panelTop = 0;
-            } else if (verticalAlign == ALIGN_END) {
-                panelTop = height - panelH;
-            } else {
-                panelTop = (height - panelH) / 2f;
-            }
-        } else {
-            panelW = width;
-            panelH = height;
-            panelLeft = 0;
-            panelTop = 0;
-        }
-        panel.set(panelLeft, panelTop, panelLeft + panelW, panelTop + panelH);
-
-        float contentHeight = panelH - padding * 2f;
+        float contentHeight = height - padding * 2f;
         float gapTotal = gap * Math.max(0, rows.size() - 1);
         float sumFactors = 0f;
         for (Row row : rows) {
@@ -351,14 +277,14 @@ public final class HidKeyboardView extends View {
         float unit = (contentHeight - gapTotal) / Math.max(0.01f, sumFactors);
         unit = Math.max(1f, Math.min(unit, Ui.dpf(getContext(), 96)));
         float totalHeight = unit * sumFactors + gapTotal;
-        float top = panelTop + padding + Math.max(0, (contentHeight - totalHeight) / 2f);
-        float widthAvailable = panelW - padding * 2f;
+        float top = Math.max(0, (height - totalHeight) / 2f);
+        float widthAvailable = width - padding * 2f;
         float y = top;
         for (Row row : rows) {
             int count = row.keys.size();
             float gaps = gap * Math.max(0, count - 1);
             float usable = Math.max(1f, widthAvailable - gaps);
-            float x = panelLeft + padding;
+            float x = padding;
             float rowHeight = unit * row.heightFactor;
             for (Key key : row.keys) {
                 float keyWidth = usable * (key.weight / row.totalWeight);
@@ -372,20 +298,15 @@ public final class HidKeyboardView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (panel.width() <= 0 || panel.height() <= 0) {
-            layoutKeys(getWidth(), getHeight());
-        }
-        if (panel.width() <= 0 || panel.height() <= 0) {
-            return;
-        }
-        float radius = Math.min(Ui.dpf(getContext(), 18),
-                Math.min(panel.width(), panel.height()) / 2f);
-        backgroundPaint.setShader(new LinearGradient(0, panel.top, 0, panel.bottom,
+        panel.set(0.5f, 0.5f, getWidth() - 0.5f, getHeight() - 0.5f);
+        backgroundPaint.setShader(new LinearGradient(0, 0, 0, getHeight(),
                 0xFF121C31, 0xFF0B1322, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(panel, radius, radius, backgroundPaint);
+        canvas.drawRoundRect(panel, Ui.dpf(getContext(), 18),
+                Ui.dpf(getContext(), 18), backgroundPaint);
         backgroundPaint.setShader(null);
         borderPaint.setColor(0xFF273655);
-        canvas.drawRoundRect(panel, radius, radius, borderPaint);
+        canvas.drawRoundRect(panel, Ui.dpf(getContext(), 18),
+                Ui.dpf(getContext(), 18), borderPaint);
 
         for (Row row : rows) {
             for (Key key : row.keys) {

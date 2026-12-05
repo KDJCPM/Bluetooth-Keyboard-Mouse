@@ -6,36 +6,29 @@ import android.view.ViewGroup;
 
 import com.kdjcp.btinput.core.Prefs;
 
-/**
- * Keyboard / touchpad split in four directions.
- *
- * <p>When both panes are visible the keyboard gets a fixed-aspect rectangle
- * whose near edge touches the touchpad and whose far edge touches the outer
- * edge of the work area. The single size slider changes the keyboard size and
- * therefore moves the dividing line.</p>
- */
+/** Splits the work area between the keyboard and the touchpad in four directions. */
 public final class SplitPaneLayout extends ViewGroup {
-
-    private static final float KEYBOARD_ASPECT = 1.55f;
-    private static final float MIN_FRACTION = 0.72f;
-    private static final float MAX_FRACTION = 1.0f;
 
     private final View keyboard;
     private final View touchpad;
     private String side = Prefs.SIDE_TOP;
     private float keyboardScale = 1f;
+    private float touchpadScale = 1f;
+    private final int gap;
 
     public SplitPaneLayout(Context context, View keyboard, View touchpad) {
         super(context);
         this.keyboard = keyboard;
         this.touchpad = touchpad;
+        this.gap = Ui.dp(context, 8);
         addView(keyboard);
         addView(touchpad);
     }
 
-    public void setConfiguration(String side, float keyboardScale) {
+    public void setConfiguration(String side, float keyboardScale, float touchpadScale) {
         this.side = side == null ? Prefs.SIDE_TOP : side;
         this.keyboardScale = keyboardScale;
+        this.touchpadScale = touchpadScale;
         requestLayout();
     }
 
@@ -43,23 +36,23 @@ public final class SplitPaneLayout extends ViewGroup {
         return Prefs.SIDE_LEFT.equals(side) || Prefs.SIDE_RIGHT.equals(side);
     }
 
-    private float keyboardFraction(boolean horizontal) {
-        float t = (keyboardScale - 0.6f) / 0.8f;
-        t = Math.max(0f, Math.min(1f, t));
-        if (horizontal) {
-            // A side-by-side keyboard must stay narrow enough to leave a
-            // usable touchpad column while keeping its fixed aspect ratio.
-            return 0.45f + 0.20f * t;
-        }
-        return MIN_FRACTION + (MAX_FRACTION - MIN_FRACTION) * t;
+    private int visibleCount() {
+        int count = 0;
+        if (keyboard.getVisibility() == VISIBLE) count++;
+        if (touchpad.getVisibility() == VISIBLE) count++;
+        return count;
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
         int height = MeasureSpec.getSize(heightMeasureSpec);
-        int availableW = Math.max(1, width - getPaddingLeft() - getPaddingRight());
-        int availableH = Math.max(1, height - getPaddingTop() - getPaddingBottom());
+        int left = getPaddingLeft();
+        int top = getPaddingTop();
+        int right = getPaddingRight();
+        int bottom = getPaddingBottom();
+        int availableW = Math.max(1, width - left - right);
+        int availableH = Math.max(1, height - top - bottom);
         boolean kb = keyboard.getVisibility() == VISIBLE;
         boolean tp = touchpad.getVisibility() == VISIBLE;
 
@@ -73,38 +66,26 @@ public final class SplitPaneLayout extends ViewGroup {
         } else if (!kb && tp) {
             touchpad.measure(MeasureSpec.makeMeasureSpec(availableW, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(availableH, MeasureSpec.EXACTLY));
+        } else if (horizontal()) {
+            int usable = Math.max(1, availableW - gap);
+            float wk = 0.58f * keyboardScale;
+            float wt = 0.42f * touchpadScale;
+            int kw = Math.max(1, Math.round(usable * wk / (wk + wt)));
+            int tw = Math.max(1, usable - kw);
+            keyboard.measure(MeasureSpec.makeMeasureSpec(kw, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(availableH, MeasureSpec.EXACTLY));
+            touchpad.measure(MeasureSpec.makeMeasureSpec(tw, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(availableH, MeasureSpec.EXACTLY));
         } else {
-            boolean horizontal = horizontal();
-            float fraction = keyboardFraction(horizontal);
-            if (horizontal) {
-                int kw = Math.max(1, Math.round(availableW * fraction));
-                int kh = Math.max(1, Math.round(kw / KEYBOARD_ASPECT));
-                if (kh > availableH) {
-                    kh = availableH;
-                    kw = Math.max(1, Math.round(kh * KEYBOARD_ASPECT));
-                }
-                int tw = Math.max(1, availableW - kw);
-                keyboard.measure(MeasureSpec.makeMeasureSpec(kw, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(kh, MeasureSpec.EXACTLY));
-                touchpad.measure(MeasureSpec.makeMeasureSpec(tw, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(availableH, MeasureSpec.EXACTLY));
-            } else {
-                int kw = Math.max(1, Math.round(availableW * fraction));
-                int kh = Math.max(1, Math.round(kw / KEYBOARD_ASPECT));
-                if (kh > availableH) {
-                    kh = availableH;
-                    kw = Math.max(1, Math.round(kh * KEYBOARD_ASPECT));
-                    if (kw > availableW) {
-                        kw = availableW;
-                        kh = Math.max(1, Math.round(kw / KEYBOARD_ASPECT));
-                    }
-                }
-                int th = Math.max(1, availableH - kh);
-                keyboard.measure(MeasureSpec.makeMeasureSpec(kw, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(kh, MeasureSpec.EXACTLY));
-                touchpad.measure(MeasureSpec.makeMeasureSpec(availableW, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(th, MeasureSpec.EXACTLY));
-            }
+            int usable = Math.max(1, availableH - gap);
+            float wk = 0.56f * keyboardScale;
+            float wt = 0.44f * touchpadScale;
+            int kh = Math.max(1, Math.round(usable * wk / (wk + wt)));
+            int th = Math.max(1, usable - kh);
+            keyboard.measure(MeasureSpec.makeMeasureSpec(availableW, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(kh, MeasureSpec.EXACTLY));
+            touchpad.measure(MeasureSpec.makeMeasureSpec(availableW, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(th, MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(width, height);
     }
@@ -128,30 +109,25 @@ public final class SplitPaneLayout extends ViewGroup {
             touchpad.layout(left, top, right, bottom);
             return;
         }
-
-        int kw = keyboard.getMeasuredWidth();
-        int kh = keyboard.getMeasuredHeight();
-        int aw = right - left;
-        int ah = bottom - top;
         if (horizontal()) {
-            int ky = top + (ah - kh) / 2;
             if (Prefs.SIDE_LEFT.equals(side)) {
                 int tw = touchpad.getMeasuredWidth();
                 touchpad.layout(left, top, left + tw, bottom);
-                keyboard.layout(left + tw, ky, right, ky + kh);
+                keyboard.layout(left + tw + gap, top, right, bottom);
             } else {
-                keyboard.layout(left, ky, left + kw, ky + kh);
-                touchpad.layout(left + kw, top, right, bottom);
+                int kw = keyboard.getMeasuredWidth();
+                keyboard.layout(left, top, left + kw, bottom);
+                touchpad.layout(left + kw + gap, top, right, bottom);
             }
         } else {
-            int kx = left + (aw - kw) / 2;
             if (Prefs.SIDE_TOP.equals(side)) {
                 int th = touchpad.getMeasuredHeight();
                 touchpad.layout(left, top, right, top + th);
-                keyboard.layout(kx, top + th, kx + kw, bottom);
+                keyboard.layout(left, top + th + gap, right, bottom);
             } else {
-                keyboard.layout(kx, top, kx + kw, top + kh);
-                touchpad.layout(left, top + kh, right, bottom);
+                int kh = keyboard.getMeasuredHeight();
+                keyboard.layout(left, top, right, top + kh);
+                touchpad.layout(left, top + kh + gap, right, bottom);
             }
         }
     }
