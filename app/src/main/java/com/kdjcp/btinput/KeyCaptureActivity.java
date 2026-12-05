@@ -50,7 +50,9 @@ public final class KeyCaptureActivity extends Activity {
         setupWindow();
 
         comboMode = MODE_COMBO.equals(getIntent().getStringExtra(EXTRA_MODE));
-        int[] initial = getIntent().getIntArrayExtra(EXTRA_COMBO);
+        int[] initial = savedInstanceState != null
+                ? savedInstanceState.getIntArray(EXTRA_COMBO)
+                : getIntent().getIntArrayExtra(EXTRA_COMBO);
         if (initial != null) {
             for (int usage : initial) {
                 if (usage > 0 && !combo.contains(usage) && combo.size() < 6) {
@@ -309,6 +311,20 @@ public final class KeyCaptureActivity extends Activity {
         data.putExtra(RESULT_COMBO, values);
         setResult(RESULT_OK, data);
         finish();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putIntArray(EXTRA_COMBO, toArray(combo));
+    }
+
+    private static int[] toArray(List<Integer> values) {
+        int[] array = new int[values.size()];
+        for (int i = 0; i < values.size(); i++) {
+            array[i] = values.get(i);
+        }
+        return array;
     }
 
     @Override

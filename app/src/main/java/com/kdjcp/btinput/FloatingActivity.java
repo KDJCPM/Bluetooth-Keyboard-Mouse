@@ -350,11 +350,7 @@ public final class FloatingActivity extends android.app.Activity
 
     @Override
     public void onFloatingTapWhileEditing(FloatingControl control) {
-        if (control.isSettings()) {
-            showSettings();
-        } else {
-            showControlEditor(control);
-        }
+        showControlEditor(control);
     }
 
     @Override
@@ -510,7 +506,7 @@ public final class FloatingActivity extends android.app.Activity
     }
 
     private void showControlEditor(FloatingControl control) {
-        if (control == null || control.isSettings()) {
+        if (control == null) {
             return;
         }
         if (controlEditor != null && controlEditor.isShowing()) {
@@ -544,23 +540,23 @@ public final class FloatingActivity extends android.app.Activity
         body.addView(name, nameLp);
 
         body.addView(Ui.spacer(this, 14));
-        LinearLayout bindingRow = Ui.row(this);
-        bindingRow.setBackground(Ui.roundedStroke(this, Ui.SURFACE_2,
-                Ui.BORDER, 1, 12));
-        bindingRow.setPadding(Ui.dp(this, 12), Ui.dp(this, 10),
-                Ui.dp(this, 12), Ui.dp(this, 10));
-        LinearLayout bindingText = Ui.column(this);
-        bindingText.addView(Ui.text(this, "当前键值", 11, Ui.MUTED, true));
-        TextView bindingValue = Ui.text(this,
-                state.combo.isEmpty() ? "未绑定"
-                        : HidKeys.comboLabel(" + ", toArray(state.combo)),
-                13, state.combo.isEmpty() ? Ui.MUTED : Ui.TEXT, true);
-        bindingValue.setPadding(0, Ui.dp(this, 4), 0, 0);
-        bindingText.addView(bindingValue);
-        bindingRow.addView(bindingText, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
         if (control.isKeyControl()) {
+            LinearLayout bindingRow = Ui.row(this);
+            bindingRow.setBackground(Ui.roundedStroke(this, Ui.SURFACE_2,
+                    Ui.BORDER, 1, 12));
+            bindingRow.setPadding(Ui.dp(this, 12), Ui.dp(this, 10),
+                    Ui.dp(this, 12), Ui.dp(this, 10));
+            LinearLayout bindingText = Ui.column(this);
+            bindingText.addView(Ui.text(this, "当前键值", 11, Ui.MUTED, true));
+            TextView bindingValue = Ui.text(this,
+                    state.combo.isEmpty() ? "未绑定"
+                            : HidKeys.comboLabel(" + ", toArray(state.combo)),
+                    13, state.combo.isEmpty() ? Ui.MUTED : Ui.TEXT, true);
+            bindingValue.setPadding(0, Ui.dp(this, 4), 0, 0);
+            bindingText.addView(bindingValue);
+            bindingRow.addView(bindingText, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
             TextView change = Ui.smallButton(this, "更改键值", true);
             change.setOnClickListener(v -> {
                 state.name = name.getText().toString().trim();
@@ -570,10 +566,28 @@ public final class FloatingActivity extends android.app.Activity
                 showBindingTypeDialog();
             });
             bindingRow.addView(change);
+            body.addView(bindingRow);
         }
-        body.addView(bindingRow);
-
-        if (!control.isKeyControl()) {
+        if (control.isSettings()) {
+            TextView note = Ui.text(this,
+                    "这是设置控件，固定保留、不可删除；可改名，或打开设置面板。",
+                    10.5f, Ui.MUTED, false);
+            note.setPadding(0, Ui.dp(this, 8), 0, 0);
+            body.addView(note);
+            TextView open = Ui.smallButton(this, "打开设置面板", false);
+            open.setOnClickListener(v -> {
+                pendingEdit = null;
+                if (controlEditor != null) {
+                    controlEditor.dismiss();
+                }
+                showSettings();
+            });
+            LinearLayout.LayoutParams openLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            openLp.topMargin = Ui.dp(this, 10);
+            body.addView(open, openLp);
+        } else if (!control.isKeyControl()) {
             TextView note = Ui.text(this,
                     "此控件是鼠标/系统控件，只能改名或删除，不能绑定键盘按键。",
                     10.5f, Ui.MUTED, false);
@@ -581,37 +595,39 @@ public final class FloatingActivity extends android.app.Activity
             body.addView(note);
         }
 
-        body.addView(Ui.spacer(this, 14));
-        TextView delete = Ui.text(this,
-                state.delete ? "已标记删除 · 点击撤销" : "删除此控件",
-                12, state.delete ? Ui.DANGER : Ui.DANGER, true);
-        delete.setGravity(Gravity.CENTER);
-        delete.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-        delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
-                state.delete ? 0x22FF6B81 : Ui.SURFACE_2,
-                state.delete ? Ui.DANGER : Ui.BORDER, 1, 10), 0x33FFFFFF));
-        TextView deleteHint = Ui.text(this,
-                state.delete ? "点“确定”后永久删除；点“关闭”不生效" : "",
-                10.5f, Ui.DANGER, false);
-        deleteHint.setGravity(Gravity.CENTER);
-        deleteHint.setPadding(0, Ui.dp(this, 6), 0, 0);
-        deleteHint.setVisibility(state.delete ? View.VISIBLE : View.GONE);
-        delete.setOnClickListener(v -> {
-            state.delete = !state.delete;
-            if (state.delete) {
-                delete.setText("已标记删除 · 点击撤销");
-                delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
-                        0x22FF6B81, Ui.DANGER, 1, 10), 0x33FFFFFF));
-                deleteHint.setVisibility(View.VISIBLE);
-            } else {
-                delete.setText("删除此控件");
-                delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
-                        Ui.SURFACE_2, Ui.BORDER, 1, 10), 0x33FFFFFF));
-                deleteHint.setVisibility(View.GONE);
-            }
-        });
-        body.addView(delete);
-        body.addView(deleteHint);
+        if (!control.isSettings()) {
+            body.addView(Ui.spacer(this, 14));
+            TextView delete = Ui.text(this,
+                    state.delete ? "已标记删除 · 点击撤销" : "删除此控件",
+                    12, Ui.DANGER, true);
+            delete.setGravity(Gravity.CENTER);
+            delete.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
+                    state.delete ? 0x22FF6B81 : Ui.SURFACE_2,
+                    state.delete ? Ui.DANGER : Ui.BORDER, 1, 10), 0x33FFFFFF));
+            TextView deleteHint = Ui.text(this,
+                    state.delete ? "点“确定”后永久删除；点“关闭”不生效" : "",
+                    10.5f, Ui.DANGER, false);
+            deleteHint.setGravity(Gravity.CENTER);
+            deleteHint.setPadding(0, Ui.dp(this, 6), 0, 0);
+            deleteHint.setVisibility(state.delete ? View.VISIBLE : View.GONE);
+            delete.setOnClickListener(v -> {
+                state.delete = !state.delete;
+                if (state.delete) {
+                    delete.setText("已标记删除 · 点击撤销");
+                    delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
+                            0x22FF6B81, Ui.DANGER, 1, 10), 0x33FFFFFF));
+                    deleteHint.setVisibility(View.VISIBLE);
+                } else {
+                    delete.setText("删除此控件");
+                    delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
+                            Ui.SURFACE_2, Ui.BORDER, 1, 10), 0x33FFFFFF));
+                    deleteHint.setVisibility(View.GONE);
+                }
+            });
+            body.addView(delete);
+            body.addView(deleteHint);
+        }
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("编辑控件")
@@ -632,15 +648,17 @@ public final class FloatingActivity extends android.app.Activity
                     .setOnClickListener(v -> {
                         String newName = name.getText().toString().trim();
                         state.name = newName;
-                        if (state.delete) {
+                        if (state.delete && !control.isSettings()) {
                             floatingLayer.removeControl(control);
                         } else {
-                            control.setBinding(state.combo);
-                            if (newName.isEmpty()) {
+                            if (control.isKeyControl()) {
+                                control.setBinding(state.combo);
+                            }
+                            if (!newName.isEmpty()) {
+                                control.label = newName;
+                            } else if (control.isKeyControl()) {
                                 control.label = control.bindingLabel().equals("未绑定")
                                         ? "新控件" : control.bindingLabel();
-                            } else {
-                                control.label = newName;
                             }
                         }
                         prefs.saveFloatingControls(floatingLayer.getControls());
@@ -656,6 +674,10 @@ public final class FloatingActivity extends android.app.Activity
         });
         controlEditor = dialog;
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
+        }
     }
 
     private void showBindingTypeDialog() {
@@ -704,17 +726,22 @@ public final class FloatingActivity extends android.app.Activity
             if (resultCode == RESULT_OK && data != null) {
                 int[] captured = data.getIntArrayExtra(KeyCaptureActivity.RESULT_COMBO);
                 if (captured != null && captured.length > 0) {
+                    String oldLabel = pendingEdit.combo.isEmpty()
+                            ? "未绑定"
+                            : HidKeys.comboLabel(" + ", toArray(pendingEdit.combo));
                     pendingEdit.combo.clear();
                     for (int usage : captured) {
                         if (usage > 0 && !pendingEdit.combo.contains(usage)) {
                             pendingEdit.combo.add(usage);
                         }
                     }
+                    String newLabel = HidKeys.comboLabel(" + ",
+                            toArray(pendingEdit.combo));
                     if (pendingEdit.name == null
                             || pendingEdit.name.trim().isEmpty()
-                            || pendingEdit.name.equals("新控件")) {
-                        pendingEdit.name = HidKeys.comboLabel(" + ",
-                                toArray(pendingEdit.combo));
+                            || pendingEdit.name.equals("新控件")
+                            || pendingEdit.name.equals(oldLabel)) {
+                        pendingEdit.name = newLabel;
                     }
                 }
             }
