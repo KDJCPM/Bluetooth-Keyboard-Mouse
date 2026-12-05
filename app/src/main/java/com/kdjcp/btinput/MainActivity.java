@@ -1029,7 +1029,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                         + "· 触控板铺满全屏，浮动控件始终在触摸板上层。\n"
                         + "· 长按控件 = 持续按住该按键；“⚙ 设置”和“⌨ 键盘”控件固定不可删。\n"
                         + "· 在设置里打开“编辑浮动控件”后可拖动；单击控件可命名、改键或删除。\n"
-                        + "· “键盘”控件调用系统输入法；“设置”控件直接打开设置面板。\n"
+                        + "· “键盘”控件调用系统输入法（ASCII）；“设置”控件直接打开设置面板。\n"
                         + "· 添加控件会先创建一个未绑定键值的空白控件；更改键值时可选单键或组合键。\n"
                         + "· 单键/组合键页使用全屏键盘，键盘右侧有“鼠标”区；组合键页上方 15% 显示可删除的按键卡片。\n\n"
                         + "键盘修饰键\n"
@@ -1066,7 +1066,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                         + "主机端无需安装任何客户端，只需系统蓝牙配对。\n\n"
                         + "设计说明\n"
                         + "· 普通模式参考 io.appground.blek 的分区思路，支持四向布局和比例调整。\n"
-                        + "· 悬浮模式的自由摆放交互参考 anland 的 HUD 浮动控件（长按拖动、归一化坐标、编辑模式），针对 HID 场景重写。\n"
+                        + "· 悬浮模式的自由摆放交互参考 anland 的 HUD 浮动控件（归一化坐标、编辑模式、单击编辑），针对 HID 场景重写。\n"
                         + "· 项目由 GitHub Actions 自动编译，不包含联网权限。\n\n"
                         + "项目主页：github.com/KDJCPM/Bluetooth-Keyboard-Mouse",
                 12, Ui.TEXT_DIM, false);
