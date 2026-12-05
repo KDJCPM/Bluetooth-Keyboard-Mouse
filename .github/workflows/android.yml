@@ -1,0 +1,75 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Prepare APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Bluetooth-Keyboard-Mouse-v1.0.0-debug.apk
+          sha256sum dist/Bluetooth-Keyboard-Mouse-v1.0.0-debug.apk > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bluetooth-Keyboard-Mouse-debug
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish rolling release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: 最新构建 / Latest build
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          generate_release_notes: true
+          body: |
+            由 GitHub Actions 自动编译的调试版 APK（commit `${{ github.sha }}`）。
+
+            - 安装前请在系统设置中允许“安装未知应用”。
+            - 需要 Android 9（API 28）或更高版本，且手机支持 Bluetooth HID Device 配置文件。
+            - 这是滚动构建，后续提交会覆盖本 Release 中的 APK。
+          files: |
+            dist/Bluetooth-Keyboard-Mouse-v1.0.0-debug.apk
+            dist/SHA256SUMS.txt
