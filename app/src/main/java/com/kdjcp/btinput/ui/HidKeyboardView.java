@@ -35,7 +35,10 @@ public final class HidKeyboardView extends View {
     private static final int KIND_LANG = 4;
     private static final int KIND_MOD = 5;
     private static final float KEYBOARD_ASPECT = 1.55f;
-    private static final float BASE_FIT = 0.92f;
+    private static final float BASE_FIT = 1f;
+    public static final int ALIGN_START = 0;
+    public static final int ALIGN_CENTER = 1;
+    public static final int ALIGN_END = 2;
 
     private static final class Key {
         int kind = KIND_KEY;
@@ -87,6 +90,8 @@ public final class HidKeyboardView extends View {
     private CaptureListener captureListener;
     private float scale = 1f;
     private boolean fixedAspect;
+    private int horizontalAlign = ALIGN_CENTER;
+    private int verticalAlign = ALIGN_CENTER;
 
     public HidKeyboardView(Context context, HidInput input) {
         super(context);
@@ -252,6 +257,13 @@ public final class HidKeyboardView extends View {
         invalidate();
     }
 
+    public void setPanelAlignment(int horizontal, int vertical) {
+        horizontalAlign = horizontal;
+        verticalAlign = vertical;
+        layoutKeys(getWidth(), getHeight());
+        invalidate();
+    }
+
     private boolean isSymbolLayer() {
         return symbolLayer;
     }
@@ -290,9 +302,8 @@ public final class HidKeyboardView extends View {
         float panelLeft;
         float panelTop;
         if (fixedAspect) {
-            float outer = Ui.dpf(getContext(), 8);
-            float maxW = width - outer * 2f;
-            float maxH = height - outer * 2f;
+            float maxW = width;
+            float maxH = height;
             if (maxW <= 1 || maxH <= 1) {
                 return;
             }
@@ -309,8 +320,20 @@ public final class HidKeyboardView extends View {
                 panelW *= factor;
                 panelH *= factor;
             }
-            panelLeft = (width - panelW) / 2f;
-            panelTop = (height - panelH) / 2f;
+            if (horizontalAlign == ALIGN_START) {
+                panelLeft = 0;
+            } else if (horizontalAlign == ALIGN_END) {
+                panelLeft = width - panelW;
+            } else {
+                panelLeft = (width - panelW) / 2f;
+            }
+            if (verticalAlign == ALIGN_START) {
+                panelTop = 0;
+            } else if (verticalAlign == ALIGN_END) {
+                panelTop = height - panelH;
+            } else {
+                panelTop = (height - panelH) / 2f;
+            }
         } else {
             panelW = width;
             panelH = height;

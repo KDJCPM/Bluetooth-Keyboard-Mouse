@@ -19,7 +19,7 @@ public final class SplitPaneLayout extends ViewGroup {
         super(context);
         this.keyboard = keyboard;
         this.touchpad = touchpad;
-        this.gap = Ui.dp(context, 8);
+        this.gap = 0;
         addView(keyboard);
         addView(touchpad);
     }
