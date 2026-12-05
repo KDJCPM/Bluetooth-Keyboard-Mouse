@@ -63,12 +63,14 @@ public final class FloatingActivity extends android.app.Activity
         final FloatingControl control;
         String name;
         final List<Integer> combo = new ArrayList<>();
+        int mouseAction;
         boolean delete;
 
         ControlEditState(FloatingControl control) {
             this.control = control;
             this.name = control.label;
             this.combo.addAll(control.binding());
+            this.mouseAction = control.mouseAction;
         }
     }
 
@@ -327,7 +329,8 @@ public final class FloatingActivity extends android.app.Activity
                 break;
             case FloatingControl.TYPE_KEY: {
                 List<Integer> binding = control.binding();
-                if (binding.isEmpty()) {
+                if (binding.isEmpty()
+                        && control.mouseAction == FloatingControl.MOUSE_ACTION_NONE) {
                     setEditing(true);
                     showControlEditor(control);
                     break;
@@ -336,10 +339,27 @@ public final class FloatingActivity extends android.app.Activity
                 for (int i = 0; i < binding.size(); i++) {
                     usages[i] = binding.get(i);
                 }
-                if (usages.length == 1) {
-                    input.tap(usages[0]);
-                } else {
-                    input.combo(usages);
+                int mouseMask = HidKeys.mouseActionMask(control.mouseAction);
+                if (control.mouseAction == FloatingControl.MOUSE_ACTION_NONE) {
+                    if (usages.length == 1) {
+                        input.tap(usages[0]);
+                    } else {
+                        input.combo(usages);
+                    }
+                } else if (mouseMask != 0) {
+                    if (usages.length == 0) {
+                        input.click(mouseMask);
+                    } else {
+                        input.comboWithMouse(usages, mouseMask, 0);
+                    }
+                } else if (HidKeys.isMouseScrollAction(control.mouseAction)) {
+                    int ticks = control.mouseAction
+                            == FloatingControl.MOUSE_ACTION_SCROLL_UP ? 3 : -3;
+                    if (usages.length == 0) {
+                        input.scroll(ticks);
+                    } else {
+                        input.comboWithMouse(usages, 0, ticks);
+                    }
                 }
                 break;
             }
@@ -548,10 +568,9 @@ public final class FloatingActivity extends android.app.Activity
                     Ui.dp(this, 12), Ui.dp(this, 10));
             LinearLayout bindingText = Ui.column(this);
             bindingText.addView(Ui.text(this, "当前键值", 11, Ui.MUTED, true));
-            TextView bindingValue = Ui.text(this,
-                    state.combo.isEmpty() ? "未绑定"
-                            : HidKeys.comboLabel(" + ", toArray(state.combo)),
-                    13, state.combo.isEmpty() ? Ui.MUTED : Ui.TEXT, true);
+            String currentBinding = bindingLabel(state.combo, state.mouseAction);
+            TextView bindingValue = Ui.text(this, currentBinding,
+                    13, currentBinding.equals("未绑定") ? Ui.MUTED : Ui.TEXT, true);
             bindingValue.setPadding(0, Ui.dp(this, 4), 0, 0);
             bindingText.addView(bindingValue);
             bindingRow.addView(bindingText, new LinearLayout.LayoutParams(0,
@@ -653,6 +672,7 @@ public final class FloatingActivity extends android.app.Activity
                         } else {
                             if (control.isKeyControl()) {
                                 control.setBinding(state.combo);
+                                control.mouseAction = state.mouseAction;
                             }
                             if (!newName.isEmpty()) {
                                 control.label = newName;
@@ -693,6 +713,8 @@ public final class FloatingActivity extends android.app.Activity
                         Intent intent = new Intent(this, KeyCaptureActivity.class);
                         intent.putExtra(KeyCaptureActivity.EXTRA_MODE,
                                 KeyCaptureActivity.MODE_SINGLE);
+                        intent.putExtra(KeyCaptureActivity.EXTRA_MOUSE,
+                                state.mouseAction);
                         startActivityForResult(intent, REQ_CAPTURE_SINGLE);
                     } else {
                         Intent intent = new Intent(this, KeyCaptureActivity.class);
@@ -700,6 +722,8 @@ public final class FloatingActivity extends android.app.Activity
                                 KeyCaptureActivity.MODE_COMBO);
                         intent.putExtra(KeyCaptureActivity.EXTRA_COMBO,
                                 toArray(state.combo));
+                        intent.putExtra(KeyCaptureActivity.EXTRA_MOUSE,
+                                state.mouseAction);
                         startActivityForResult(intent, REQ_CAPTURE_COMBO);
                     }
                 })
@@ -707,6 +731,23 @@ public final class FloatingActivity extends android.app.Activity
                 .create();
         dialog.setOnCancelListener(d -> showControlEditor(state.control));
         dialog.show();
+    }
+
+    private static String bindingLabel(List<Integer> combo, int mouseAction) {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < combo.size(); i++) {
+            if (builder.length() > 0) {
+                builder.append(" + ");
+            }
+            builder.append(HidKeys.labelForUsage(combo.get(i)));
+        }
+        if (mouseAction != FloatingControl.MOUSE_ACTION_NONE) {
+            if (builder.length() > 0) {
+                builder.append(" + ");
+            }
+            builder.append(HidKeys.mouseActionLabel(mouseAction));
+        }
+        return builder.length() == 0 ? "未绑定" : builder.toString();
     }
 
     private static int[] toArray(List<Integer> values) {
@@ -725,25 +766,27 @@ public final class FloatingActivity extends android.app.Activity
         }
         if (pendingEdit != null) {
             if (resultCode == RESULT_OK && data != null) {
+                String oldLabel = bindingLabel(pendingEdit.combo,
+                        pendingEdit.mouseAction);
                 int[] captured = data.getIntArrayExtra(KeyCaptureActivity.RESULT_COMBO);
-                if (captured != null && captured.length > 0) {
-                    String oldLabel = pendingEdit.combo.isEmpty()
-                            ? "未绑定"
-                            : HidKeys.comboLabel(" + ", toArray(pendingEdit.combo));
-                    pendingEdit.combo.clear();
+                pendingEdit.combo.clear();
+                if (captured != null) {
                     for (int usage : captured) {
                         if (usage > 0 && !pendingEdit.combo.contains(usage)) {
                             pendingEdit.combo.add(usage);
                         }
                     }
-                    String newLabel = HidKeys.comboLabel(" + ",
-                            toArray(pendingEdit.combo));
-                    if (pendingEdit.name == null
-                            || pendingEdit.name.trim().isEmpty()
-                            || pendingEdit.name.equals("新控件")
-                            || pendingEdit.name.equals(oldLabel)) {
-                        pendingEdit.name = newLabel;
-                    }
+                }
+                pendingEdit.mouseAction = data.getIntExtra(
+                        KeyCaptureActivity.RESULT_MOUSE,
+                        FloatingControl.MOUSE_ACTION_NONE);
+                String newLabel = bindingLabel(pendingEdit.combo,
+                        pendingEdit.mouseAction);
+                if (pendingEdit.name == null
+                        || pendingEdit.name.trim().isEmpty()
+                        || pendingEdit.name.equals("新控件")
+                        || pendingEdit.name.equals(oldLabel)) {
+                    pendingEdit.name = newLabel;
                 }
             }
             showControlEditor(pendingEdit.control);

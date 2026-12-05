@@ -159,6 +159,31 @@ public final class HidKeys {
         }
     }
 
+    public static String mouseActionLabel(int action) {
+        switch (action) {
+            case FloatingControl.MOUSE_ACTION_LEFT: return "左键";
+            case FloatingControl.MOUSE_ACTION_RIGHT: return "右键";
+            case FloatingControl.MOUSE_ACTION_MIDDLE: return "中键";
+            case FloatingControl.MOUSE_ACTION_SCROLL_UP: return "滚↑";
+            case FloatingControl.MOUSE_ACTION_SCROLL_DOWN: return "滚↓";
+            default: return "";
+        }
+    }
+
+    public static int mouseActionMask(int action) {
+        switch (action) {
+            case FloatingControl.MOUSE_ACTION_LEFT: return MOUSE_LEFT;
+            case FloatingControl.MOUSE_ACTION_RIGHT: return MOUSE_RIGHT;
+            case FloatingControl.MOUSE_ACTION_MIDDLE: return MOUSE_MIDDLE;
+            default: return 0;
+        }
+    }
+
+    public static boolean isMouseScrollAction(int action) {
+        return action == FloatingControl.MOUSE_ACTION_SCROLL_UP
+                || action == FloatingControl.MOUSE_ACTION_SCROLL_DOWN;
+    }
+
     public static String comboLabel(String separator, int... usages) {
         if (usages == null || usages.length == 0) {
             return "未绑定";

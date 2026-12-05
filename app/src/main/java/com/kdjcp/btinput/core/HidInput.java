@@ -78,30 +78,58 @@ public final class HidInput {
      * like a normal chord (Ctrl + C, Shift + 1, ...).
      */
     public synchronized void combo(int[] usages) {
+        pressChord(usages);
+        releaseChord(usages);
+    }
+
+    /**
+     * Sends a keyboard chord (if any) and a mouse action together.  The
+     * keyboard keys stay down while the mouse report is emitted.
+     */
+    public synchronized void comboWithMouse(int[] usages, int mouseMask,
+                                            int scrollTicks) {
+        pressChord(usages);
+        try {
+            if (mouseMask != 0) {
+                mouseButton(mouseMask, true);
+                mouseButton(mouseMask, false);
+            }
+            if (scrollTicks != 0) {
+                scroll(scrollTicks);
+            }
+        } finally {
+            releaseChord(usages);
+        }
+    }
+
+    private void pressChord(int[] usages) {
         if (usages == null || usages.length == 0) {
             return;
         }
-        try {
-            for (int usage : usages) {
-                if (HidKeys.isModifier(usage)) {
-                    keyDown(usage);
-                }
+        for (int usage : usages) {
+            if (HidKeys.isModifier(usage)) {
+                keyDown(usage);
             }
-            for (int usage : usages) {
-                if (usage > 0 && !HidKeys.isModifier(usage)) {
-                    keyDown(usage);
-                }
+        }
+        for (int usage : usages) {
+            if (usage > 0 && !HidKeys.isModifier(usage)) {
+                keyDown(usage);
             }
-        } finally {
-            for (int i = usages.length - 1; i >= 0; i--) {
-                if (usages[i] > 0 && !HidKeys.isModifier(usages[i])) {
-                    keyUp(usages[i]);
-                }
+        }
+    }
+
+    private void releaseChord(int[] usages) {
+        if (usages == null || usages.length == 0) {
+            return;
+        }
+        for (int i = usages.length - 1; i >= 0; i--) {
+            if (usages[i] > 0 && !HidKeys.isModifier(usages[i])) {
+                keyUp(usages[i]);
             }
-            for (int i = usages.length - 1; i >= 0; i--) {
-                if (HidKeys.isModifier(usages[i])) {
-                    keyUp(usages[i]);
-                }
+        }
+        for (int i = usages.length - 1; i >= 0; i--) {
+            if (HidKeys.isModifier(usages[i])) {
+                keyUp(usages[i]);
             }
         }
     }

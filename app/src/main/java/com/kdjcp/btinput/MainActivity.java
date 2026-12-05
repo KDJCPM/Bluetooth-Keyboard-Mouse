@@ -32,6 +32,7 @@ import com.kdjcp.btinput.core.HidInput;
 import com.kdjcp.btinput.core.HidManager;
 import com.kdjcp.btinput.core.Prefs;
 import com.kdjcp.btinput.ui.HidKeyboardView;
+import com.kdjcp.btinput.ui.MouseButtonBar;
 import com.kdjcp.btinput.ui.SheetDialog;
 import com.kdjcp.btinput.ui.SplitPaneLayout;
 import com.kdjcp.btinput.ui.TouchpadView;
@@ -52,6 +53,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
 
     private HidKeyboardView keyboard;
     private TouchpadView touchpad;
+    private LinearLayout touchpadPane;
     private SplitPaneLayout split;
 
     private TextView statusTitle;
@@ -132,7 +134,15 @@ public final class MainActivity extends android.app.Activity implements HidManag
         keyboard = new HidKeyboardView(this, input);
         touchpad = new TouchpadView(this, input, prefs);
         touchpad.setFullscreen(false);
-        split = new SplitPaneLayout(this, keyboard, touchpad);
+        touchpadPane = Ui.column(this);
+        touchpadPane.addView(touchpad, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        MouseButtonBar mouseBar = new MouseButtonBar(this, input);
+        LinearLayout.LayoutParams mouseBarLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58));
+        mouseBarLp.topMargin = Ui.dp(this, 6);
+        touchpadPane.addView(mouseBar, mouseBarLp);
+        split = new SplitPaneLayout(this, keyboard, touchpadPane);
         LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
         splitLp.leftMargin = Ui.dp(this, 12);
@@ -503,6 +513,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
         keyboard.setVisibility(kb ? View.VISIBLE : View.GONE);
         touchpad.setVisibility(tp ? View.VISIBLE : View.GONE);
+        touchpadPane.setVisibility(tp ? View.VISIBLE : View.GONE);
         split.setConfiguration(prefs.touchpadSide(), prefs.keyboardScale(),
                 prefs.touchpadScale());
         updateToolStates();
@@ -957,7 +968,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         body.addView(Ui.spacer(this, 12));
-        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.1.0 · GitHub Actions 构建",
+        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.2.0 · GitHub Actions 构建",
                 10.5f, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         body.addView(version);
@@ -984,13 +995,14 @@ public final class MainActivity extends android.app.Activity implements HidManag
                         + "普通模式\n"
                         + "· 工具栏可开关键盘/触摸板，布局里可把触摸板放到键盘的上/下/左/右。\n"
                         + "· 两个大小滑块分别调整键盘和触摸板比例。\n"
-                        + "· 触摸板：单指移动；双指上下滑动滚轮；双指轻点右键；三指轻点中键。\n\n"
+                        + "· 触摸板：单指移动；长按 300ms 后移动为按住左键拖动；双指滚动；双指轻点右键；三指轻点中键。\n"
+                        + "· 触摸板下方有左键/中键/右键；中键上滑动进入滚动，滑出按钮也不会中断。\n\n"
                         + "悬浮模式\n"
                         + "· 触控板铺满全屏，浮动控件始终在触摸板上层。\n"
                         + "· 长按控件进入编辑并拖动；“⚙ 设置”默认存在且可移动。\n"
                         + "· 编辑布局时单击控件打开菜单：可命名、更改键值或删除。\n"
                         + "· 添加控件会先创建一个未绑定键值的空白控件；更改键值时可选单键或组合键。\n"
-                        + "· 单键/组合键页使用全屏键盘；组合键页上方 15% 显示可删除的按键卡片。\n\n"
+                        + "· 单键/组合键页使用全屏键盘，键盘右侧有“鼠标”区；组合键页上方 15% 显示可删除的按键卡片。\n\n"
                         + "键盘修饰键\n"
                         + "· 点一次 Shift/Ctrl/Alt/Win 为一次性锁定，点两次持续锁定，点三次释放。\n"
                         + "· “中”键发送 Ctrl+Space，用于切换部分系统输入法。",
@@ -1019,7 +1031,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
         LinearLayout body = Ui.column(this);
         TextView text = Ui.text(this,
-                "蓝牙键盘鼠标 v1.1.0\n\n"
+                "蓝牙键盘鼠标 v1.2.0\n\n"
                         + "使用 Android BluetoothHidDevice 注册标准 HID 设备，"
                         + "同时提供键盘（Report ID 1，6KRO）和相对鼠标（Report ID 2，5 键 + 滚轮）。\n\n"
                         + "主机端无需安装任何客户端，只需系统蓝牙配对。\n\n"

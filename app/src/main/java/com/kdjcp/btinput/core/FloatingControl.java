@@ -20,12 +20,21 @@ public final class FloatingControl {
     public static final String TYPE_SCROLL_DOWN = "scroll_down";
     public static final String TYPE_KEY = "key";
 
+    public static final int MOUSE_ACTION_NONE = 0;
+    public static final int MOUSE_ACTION_LEFT = 1;
+    public static final int MOUSE_ACTION_RIGHT = 2;
+    public static final int MOUSE_ACTION_MIDDLE = 3;
+    public static final int MOUSE_ACTION_SCROLL_UP = 4;
+    public static final int MOUSE_ACTION_SCROLL_DOWN = 5;
+
     public String id = UUID.randomUUID().toString();
     public String type = TYPE_SETTINGS;
     public String label = "设置";
     public int usage;
     /** Multi-key binding. When empty, {@link #usage} is the binding. */
     public final List<Integer> combo = new ArrayList<>();
+    /** Optional mouse action bound to this key control. */
+    public int mouseAction = MOUSE_ACTION_NONE;
     /** Normalized top-left position inside the movable area, 0..1. */
     public float x = 0.5f;
     public float y = 0.5f;
@@ -66,7 +75,7 @@ public final class FloatingControl {
     }
 
     public boolean hasBinding() {
-        return !binding().isEmpty();
+        return !binding().isEmpty() || mouseAction != MOUSE_ACTION_NONE;
     }
 
     public void setBinding(List<Integer> usages) {
@@ -82,6 +91,24 @@ public final class FloatingControl {
     }
 
     public String bindingLabel() {
+        List<Integer> keys = binding();
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < keys.size(); i++) {
+            if (builder.length() > 0) {
+                builder.append(" + ");
+            }
+            builder.append(HidKeys.labelForUsage(keys.get(i)));
+        }
+        if (mouseAction != MOUSE_ACTION_NONE) {
+            if (builder.length() > 0) {
+                builder.append(" + ");
+            }
+            builder.append(HidKeys.mouseActionLabel(mouseAction));
+        }
+        return builder.length() == 0 ? "未绑定" : builder.toString();
+    }
+
+    public String keyboardBindingLabel() {
         List<Integer> keys = binding();
         if (keys.isEmpty()) {
             return "未绑定";
@@ -109,6 +136,7 @@ public final class FloatingControl {
         o.put("type", type);
         o.put("label", label);
         o.put("usage", usage);
+        o.put("mouse", mouseAction);
         JSONArray keys = new JSONArray();
         for (Integer key : binding()) {
             keys.put(key);
@@ -130,6 +158,7 @@ public final class FloatingControl {
         c.type = o.optString("type", TYPE_KEY);
         c.label = o.optString("label", "键");
         c.usage = o.optInt("usage", 0);
+        c.mouseAction = o.optInt("mouse", MOUSE_ACTION_NONE);
         JSONArray keys = o.optJSONArray("combo");
         if (keys != null) {
             for (int i = 0; i < keys.length(); i++) {

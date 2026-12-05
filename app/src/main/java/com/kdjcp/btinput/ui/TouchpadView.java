@@ -8,6 +8,8 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.SparseArray;
 import android.view.HapticFeedbackConstants;
@@ -37,6 +39,19 @@ public final class TouchpadView extends View {
     private final SparseArray<PointF> pointers = new SparseArray<>();
 
     private boolean fullscreen;
+    private boolean dragArmed;
+    private boolean dragging;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable armDrag = new Runnable() {
+        @Override
+        public void run() {
+            if (pointers.size() == 1 && !gestureMoved && !dragging) {
+                dragArmed = true;
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                invalidate();
+            }
+        }
+    };
     private float lastX;
     private float lastY;
     private float downX;
@@ -104,8 +119,15 @@ public final class TouchpadView extends View {
             hintPaint.setColor(fullscreen ? 0x44A7B4CC : 0xFF596A87);
             hintPaint.setTextSize(Ui.dpf(getContext(), 11));
             hintPaint.setTextAlign(Paint.Align.CENTER);
-            canvas.drawText("单指移动  ·  双指滚动  ·  双指轻点右键",
+            canvas.drawText("单指移动 · 长按拖动 · 双指滚动 · 双指轻点右键",
                     centerX, centerY + Ui.dpf(getContext(), 4), hintPaint);
+        }
+        if (dragging || dragArmed) {
+            hintPaint.setColor(dragging ? Ui.PRIMARY : Ui.TEAL);
+            hintPaint.setTextSize(Ui.dpf(getContext(), 11));
+            hintPaint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText(dragging ? "左键拖动中" : "拖动就绪",
+                    centerX, Ui.dpf(getContext(), 52), hintPaint);
         }
 
         long now = SystemClock.uptimeMillis();
@@ -145,10 +167,23 @@ public final class TouchpadView extends View {
                 totalMove = 0;
                 maxPointers = 1;
                 gestureMoved = false;
+                dragArmed = false;
+                if (dragging) {
+                    input.mouseButton(HidKeys.MOUSE_LEFT, false);
+                }
+                dragging = false;
+                handler.removeCallbacks(armDrag);
+                handler.postDelayed(armDrag, 300);
                 invalidate();
                 return true;
             }
             case MotionEvent.ACTION_POINTER_DOWN: {
+                handler.removeCallbacks(armDrag);
+                dragArmed = false;
+                if (dragging) {
+                    input.mouseButton(HidKeys.MOUSE_LEFT, false);
+                    dragging = false;
+                }
                 int index = event.getActionIndex();
                 pointers.put(event.getPointerId(index),
                         new PointF(event.getX(index), event.getY(index)));
@@ -175,6 +210,16 @@ public final class TouchpadView extends View {
                     totalMove += Math.abs(dx) + Math.abs(dy);
                     if (totalMove > Ui.dpf(getContext(), 7)) {
                         gestureMoved = true;
+                        if (!dragging && !dragArmed) {
+                            handler.removeCallbacks(armDrag);
+                        }
+                    }
+                    if (dragArmed && !dragging) {
+                        dragArmed = false;
+                        dragging = true;
+                        input.mouseButton(HidKeys.MOUSE_LEFT, true);
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        invalidate();
                     }
                     float sensitivity = prefs.sensitivity();
                     input.mouseMove(dx * sensitivity, dy * sensitivity);
@@ -206,7 +251,16 @@ public final class TouchpadView extends View {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
+                handler.removeCallbacks(armDrag);
                 long elapsed = SystemClock.uptimeMillis() - downTime;
+                if (dragging) {
+                    input.mouseButton(HidKeys.MOUSE_LEFT, false);
+                    dragging = false;
+                    dragArmed = false;
+                    pointers.clear();
+                    invalidate();
+                    return true;
+                }
                 boolean tap = !gestureMoved && elapsed < 340
                         && pointers.size() <= 1;
                 if (tap) {
@@ -223,11 +277,19 @@ public final class TouchpadView extends View {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     invalidate();
                 }
+                dragArmed = false;
                 pointers.clear();
                 return true;
             }
             case MotionEvent.ACTION_CANCEL: {
+                handler.removeCallbacks(armDrag);
+                if (dragging) {
+                    input.mouseButton(HidKeys.MOUSE_LEFT, false);
+                    dragging = false;
+                }
+                dragArmed = false;
                 pointers.clear();
+                invalidate();
                 return true;
             }
             default:
@@ -253,6 +315,12 @@ public final class TouchpadView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        handler.removeCallbacks(armDrag);
+        if (dragging) {
+            input.mouseButton(HidKeys.MOUSE_LEFT, false);
+            dragging = false;
+        }
+        dragArmed = false;
         input.releaseAll();
         super.onDetachedFromWindow();
     }
