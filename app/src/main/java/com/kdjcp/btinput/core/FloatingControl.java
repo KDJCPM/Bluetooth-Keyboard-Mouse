@@ -79,10 +79,10 @@ public final class FloatingControl {
 
     public static List<FloatingControl> defaults() {
         List<FloatingControl> list = new ArrayList<>();
-        list.add(new FloatingControl(TYPE_SETTINGS, "⚙ 设置", 84, 44, 0.02f, 0.90f));
-        list.add(new FloatingControl(TYPE_KEYBOARD, "⌨ 键盘", 76, 44, 0.68f, 0.90f));
-        list.add(new FloatingControl(TYPE_LEFT, "左键", 46, 38, 0.88f, 0.72f));
-        list.add(new FloatingControl(TYPE_RIGHT, "右键", 46, 38, 0.88f, 0.83f));
+        list.add(new FloatingControl(TYPE_SETTINGS, "⚙ 设置", 84, 44, 0.02f, 0.12f));
+        list.add(new FloatingControl(TYPE_KEYBOARD, "⌨ 键盘", 76, 44, 0.78f, 0.12f));
+        list.add(new FloatingControl(TYPE_LEFT, "左键", 46, 38, 0.90f, 0.27f));
+        list.add(new FloatingControl(TYPE_RIGHT, "右键", 46, 38, 0.90f, 0.37f));
         return list;
     }
 }

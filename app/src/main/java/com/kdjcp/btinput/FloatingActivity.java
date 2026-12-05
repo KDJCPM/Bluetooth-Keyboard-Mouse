@@ -147,11 +147,12 @@ public final class FloatingActivity extends android.app.Activity
                 Ui.dp(this, 12), Ui.dp(this, 7));
         statusPill.setBackground(Ui.rounded(0xB3101827, 20, this));
         statusPill.setOnClickListener(v -> showSettings());
+        statusPill.setVisibility(prefs.floatingKeyboard() ? View.GONE : View.VISIBLE);
         FrameLayout.LayoutParams statusLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        statusLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        statusLp.topMargin = Ui.dp(this, 20);
+        statusLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        statusLp.bottomMargin = Ui.dp(this, 20);
         root.addView(statusPill, statusLp);
 
         editBar = buildEditBar();
@@ -258,8 +259,8 @@ public final class FloatingActivity extends android.app.Activity
             keyboard.bringToFront();
             floatingLayer.bringToFront();
             editBar.bringToFront();
-            statusPill.bringToFront();
         }
+        updateStatusVisibility();
     }
 
     private void setKeyboardVisible(boolean visible) {
@@ -268,13 +269,19 @@ public final class FloatingActivity extends android.app.Activity
         if (keyboardSwitch != null) {
             keyboardSwitch.setChecked(visible);
         }
+        updateStatusVisibility();
+    }
+
+    private void updateStatusVisibility() {
+        boolean keyboardVisible = keyboard != null && keyboard.getVisibility() == View.VISIBLE;
+        statusPill.setVisibility(editing || keyboardVisible ? View.GONE : View.VISIBLE);
     }
 
     private void setEditing(boolean value) {
         editing = value;
         floatingLayer.setEditing(value);
         editBar.setVisibility(value ? View.VISIBLE : View.GONE);
-        statusPill.setVisibility(value ? View.GONE : View.VISIBLE);
+        updateStatusVisibility();
         if (value) {
             editBar.bringToFront();
             Ui.toast(this, "拖动控件调整位置，点“完成”退出");
@@ -353,6 +360,21 @@ public final class FloatingActivity extends android.app.Activity
         dismissSheet();
         LinearLayout body = Ui.column(this);
 
+        LinearLayout stateCard = Ui.column(this);
+        stateCard.setBackground(Ui.roundedStroke(this, Ui.SURFACE_2,
+                Ui.BORDER, 1, 12));
+        stateCard.setPadding(Ui.dp(this, 12), Ui.dp(this, 10),
+                Ui.dp(this, 12), Ui.dp(this, 10));
+        HidManager.State state = manager.getState();
+        stateCard.addView(Ui.text(this,
+                state == HidManager.State.CONNECTED
+                        ? "已连接 · " + manager.getConnectedDeviceName()
+                        : state == HidManager.State.READY
+                        ? "HID 已注册，等待主机连接" : "未连接",
+                12, state == HidManager.State.CONNECTED ? Ui.SUCCESS : Ui.TEXT_DIM, true));
+        body.addView(stateCard);
+        body.addView(Ui.spacer(this, 12));
+
         keyboardSwitch = Ui.switchView(this, keyboard.getVisibility() == View.VISIBLE);
         LinearLayout keyboardRow = Ui.switchRow(this, "显示屏幕键盘",
                 "键盘会浮在触摸板上方，浮动控件仍在最上层", keyboardSwitch.isChecked());
@@ -360,7 +382,7 @@ public final class FloatingActivity extends android.app.Activity
         if (kb != null) {
             kb.setChecked(keyboardSwitch.isChecked());
             kb.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                keyboardSwitch = buttonView;
+                keyboardSwitch = (Switch) buttonView;
                 setKeyboardVisible(isChecked);
             });
         }

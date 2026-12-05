@@ -49,72 +49,26 @@ public final class HidManager {
      * five-button relative mouse with wheel (report ID 2).  Both collections
      * live in one HID interface, which is what SUBCLASS1_COMBO advertises.
      */
-    private static final byte[] REPORT_DESCRIPTOR = new byte[] {
-            // ---- Keyboard ----
-            0x05, 0x01,              // Usage Page (Generic Desktop)
-            0x09, 0x06,              // Usage (Keyboard)
-            (byte) 0xA1, 0x01,       // Collection (Application)
-            0x85, 0x01,              //   Report ID (1)
-            0x05, 0x07,              //   Usage Page (Keyboard/Keypad)
-            0x19, (byte) 0xE0,       //   Usage Minimum (224)
-            0x29, (byte) 0xE7,       //   Usage Maximum (231)
-            0x15, 0x00,              //   Logical Minimum (0)
-            0x25, 0x01,              //   Logical Maximum (1)
-            0x75, 0x01,              //   Report Size (1)
-            0x95, 0x08,              //   Report Count (8)
-            0x81, 0x02,              //   Input (Data, Variable, Absolute) - modifiers
-            0x95, 0x01,              //   Report Count (1)
-            0x75, 0x08,              //   Report Size (8)
-            0x81, 0x01,              //   Input (Constant) - reserved byte
-            0x95, 0x06,              //   Report Count (6)
-            0x75, 0x08,              //   Report Size (8)
-            0x15, 0x00,              //   Logical Minimum (0)
-            0x25, 0x65,              //   Logical Maximum (101)
-            0x05, 0x07,              //   Usage Page (Keyboard/Keypad)
-            0x19, 0x00,              //   Usage Minimum (0)
-            0x29, 0x65,              //   Usage Maximum (101)
-            0x81, 0x00,              //   Input (Data, Array, Absolute)
-            0x05, 0x08,              //   Usage Page (LEDs)
-            0x19, 0x01,              //   Usage Minimum (1)
-            0x29, 0x05,              //   Usage Maximum (5)
-            0x95, 0x05,              //   Report Count (5)
-            0x75, 0x01,              //   Report Size (1)
-            0x91, 0x02,              //   Output (Data, Variable, Absolute)
-            0x95, 0x01,              //   Report Count (1)
-            0x75, 0x03,              //   Report Size (3)
-            0x91, 0x01,              //   Output (Constant)
-            (byte) 0xC0,             // End Collection
+    private static final byte[] REPORT_DESCRIPTOR = hexToBytes(
+            // Keyboard: boot-style 6KRO, report ID 1
+            "05 01 09 06 A1 01 85 01 05 07 19 E0 29 E7 15 00 25 01 "
+                    + "75 01 95 08 81 02 95 01 75 08 81 01 95 06 75 08 "
+                    + "15 00 25 65 05 07 19 00 29 65 81 00 05 08 19 01 "
+                    + "29 05 95 05 75 01 91 02 95 01 75 03 91 01 C0 "
+                    // Mouse: five buttons, relative X/Y + wheel, report ID 2
+                    + "05 01 09 02 A1 01 85 02 09 01 A1 00 05 09 19 01 "
+                    + "29 05 15 00 25 01 95 05 75 01 81 02 95 01 75 03 "
+                    + "81 01 05 01 09 30 09 31 09 38 15 81 25 7F 75 08 "
+                    + "95 03 81 06 C0 C0");
 
-            // ---- Mouse ----
-            0x05, 0x01,              // Usage Page (Generic Desktop)
-            0x09, 0x02,              // Usage (Mouse)
-            (byte) 0xA1, 0x01,       // Collection (Application)
-            0x85, 0x02,              //   Report ID (2)
-            0x09, 0x01,              //   Usage (Pointer)
-            (byte) 0xA1, 0x00,       //   Collection (Physical)
-            0x05, 0x09,              //     Usage Page (Buttons)
-            0x19, 0x01,              //     Usage Minimum (1)
-            0x29, 0x05,              //     Usage Maximum (5)
-            0x15, 0x00,              //     Logical Minimum (0)
-            0x25, 0x01,              //     Logical Maximum (1)
-            0x95, 0x05,              //     Report Count (5)
-            0x75, 0x01,              //     Report Size (1)
-            0x81, 0x02,              //     Input (Data, Variable, Absolute) - buttons
-            0x95, 0x01,              //     Report Count (1)
-            0x75, 0x03,              //     Report Size (3)
-            0x81, 0x01,              //     Input (Constant) - padding
-            0x05, 0x01,              //     Usage Page (Generic Desktop)
-            0x09, 0x30,              //     Usage (X)
-            0x09, 0x31,              //     Usage (Y)
-            0x09, 0x38,              //     Usage (Wheel)
-            0x15, (byte) 0x81,       //     Logical Minimum (-127)
-            0x25, 0x7F,              //     Logical Maximum (127)
-            0x75, 0x08,              //     Report Size (8)
-            0x95, 0x03,              //     Report Count (3)
-            0x81, 0x06,              //     Input (Data, Variable, Relative)
-            (byte) 0xC0,             //   End Collection
-            (byte) 0xC0              // End Collection
-    };
+    private static byte[] hexToBytes(String hex) {
+        String[] parts = hex.trim().split("\\s+");
+        byte[] result = new byte[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            result[i] = (byte) Integer.parseInt(parts[i], 16);
+        }
+        return result;
+    }
 
     private static HidManager instance;
 

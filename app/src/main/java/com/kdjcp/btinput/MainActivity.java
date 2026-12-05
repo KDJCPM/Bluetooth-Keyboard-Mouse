@@ -156,7 +156,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 Ui.dp(this, 16), Ui.dp(this, 10));
 
         LinearLayout titles = Ui.column(this);
-        TextView title = Ui.title(this, "蓝牙键盘 · 触摸板", 22);
+        TextView title = Ui.title(this, "蓝牙键盘鼠标", 22);
         titles.addView(title);
         TextView subtitle = Ui.text(this,
                 "Android HID · 电脑 / 平板 / TV 免安装客户端", 11, Ui.MUTED, false);
@@ -824,7 +824,8 @@ public final class MainActivity extends android.app.Activity implements HidManag
         if (name == null || name.trim().isEmpty()) {
             name = "未知设备";
         }
-        labels.addView(Ui.text(this, name, 13, Ui.TEXT, true));
+        final String displayName = name;
+        labels.addView(Ui.text(this, displayName, 13, Ui.TEXT, true));
         TextView mac = Ui.text(this, address, 10.5f, Ui.MUTED, false);
         mac.setPadding(0, Ui.dp(this, 3), 0, 0);
         labels.addView(mac);
@@ -841,7 +842,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
             } else {
                 boolean ok = manager.connect(device);
                 if (ok) {
-                    Ui.toast(this, "正在连接 " + name + "…");
+                    Ui.toast(this, "正在连接 " + displayName + "…");
                     if (holder[0] != null) holder[0].dismiss();
                 } else {
                     Ui.toast(this, "HID 尚未就绪，请稍后重试");
