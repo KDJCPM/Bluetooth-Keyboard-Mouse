@@ -15,7 +15,7 @@ APK 由 GitHub Actions 自动编译，仓库不保存构建产物。
 
 ### 普通模式
 
-- 五排屏幕键盘：字母、数字、符号、方向键、Enter、Tab、退格等
+- 六排屏幕键盘：顶部 Esc / F1–F12 功能键行 + 字母、数字、符号、方向键、Enter、Tab、退格等
 - 相对触摸板：单指移动、双指滚动、双指轻点右键、三指轻点中键
 - 键盘 / 触摸板可分别开启或关闭（至少保留一个）
 - 触摸板可放在键盘的**上 / 下 / 左 / 右**
@@ -29,7 +29,12 @@ APK 由 GitHub Actions 自动编译，仓库不保存构建产物。
 - 所有浮动控件位于触摸板上层，可任意摆放
 - 默认包含一个可移动的 **“⚙ 设置”** 控件
 - 长按控件进入编辑并拖动；也可以在设置里打开编辑模式
-- 可添加 Enter / Esc / Tab / 空格 / 退格 / 方向键 / F5 / 鼠标按键 / 滚轮控件
+- **添加控件时先创建一个不绑定任何键值的空白控件**，再通过编辑菜单配置
+- 编辑布局时单击控件打开“编辑控件”菜单：左下角“关闭”放弃修改，右下角“确定”应用
+- 可修改控件名称；“更改键值”支持**单键**和**组合键**
+- 单键页使用全屏自带键盘，点按即绑定并返回编辑菜单
+- 组合键页预留屏幕 15% 显示按键卡片，键盘占据其余空间；每张卡片右上角 × 可删除该键
+- 删除控件需在菜单中标记并点“确定”后生效
 - 自动吸附边界，位置按屏幕比例保存
 - 屏幕键盘以浮层显示，仍位于浮动控件下方
 
@@ -83,7 +88,8 @@ APK 由 GitHub Actions 自动编译，仓库不保存构建产物。
 ```
 app/src/main/java/com/kdjcp/btinput/
 ├── MainActivity.java          普通模式 UI、布局设置、连接管理
-├── FloatingActivity.java      全屏触摸板 + 浮动控件模式
+├── FloatingActivity.java      全屏触摸板 + 浮动控件模式、控件编辑菜单
+├── KeyCaptureActivity.java    单键 / 组合键全屏捕获页
 ├── core/
 │   ├── HidManager.java        BluetoothHidDevice 注册、SDP、回调和连接状态
 │   ├── HidInput.java          HID 报告构造（键盘 8 字节 / 鼠标 4 字节）
@@ -91,7 +97,7 @@ app/src/main/java/com/kdjcp/btinput/
 │   ├── FloatingControl.java   浮动控件模型与 JSON 序列化
 │   └── Prefs.java             布局、比例、灵敏度、悬浮控件持久化
 └── ui/
-    ├── HidKeyboardView.java   自绘五排键盘（粘滞修饰键、长按连发）
+    ├── HidKeyboardView.java   自绘六排键盘（Esc/F 行、粘滞修饰键、长按连发、按键捕获）
     ├── TouchpadView.java      相对移动、双指滚动、点击手势
     ├── SplitPaneLayout.java   四向分区布局
     ├── FloatingLayer.java     悬浮控件层

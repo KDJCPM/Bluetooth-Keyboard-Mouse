@@ -100,7 +100,7 @@ public final class FloatingActivity extends android.app.Activity
 
         if (!prefs.sawFloatingHint()) {
             prefs.markFloatingHintSeen();
-            Ui.toast(this, "长按浮动控件可拖动；双指轻点触摸板为右键");
+            Ui.toast(this, "长按拖动控件；编辑模式下单击控件可改名/绑定键值");
         }
     }
 
@@ -464,8 +464,9 @@ public final class FloatingActivity extends android.app.Activity
         body.addView(Ui.spacer(this, 10));
         TextView hint = Ui.text(this,
                 "· 拖动控件可任意摆放，位置会随屏幕旋转保持比例。\n"
-                        + "· 触摸板铺满全屏，所有浮动控件始终位于它的上层。\n"
-                        + "· 双指轻点触摸板 = 鼠标右键；双指滑动 = 滚轮。",
+                        + "· 编辑布局时单击控件可改名、绑定单键/组合键或删除。\n"
+                        + "· 添加控件会先创建一个未绑定键值的空白控件。\n"
+                        + "· 触摸板铺满全屏，所有浮动控件始终位于它的上层。",
                 11.5f, Ui.MUTED, false);
         hint.setLineSpacing(Ui.dpf(this, 3), 1f);
         body.addView(hint);
@@ -769,6 +770,16 @@ public final class FloatingActivity extends android.app.Activity
     @Override
     public void onHidStateChanged() {
         updateStatus();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (controlEditor != null) {
+            controlEditor.dismiss();
+            controlEditor = null;
+        }
+        pendingEdit = null;
+        super.onDestroy();
     }
 
     @Override

@@ -15,9 +15,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.kdjcp.btinput.core.HidInput;
 import com.kdjcp.btinput.core.HidKeys;
-import com.kdjcp.btinput.core.HidManager;
 import com.kdjcp.btinput.ui.HidKeyboardView;
 import com.kdjcp.btinput.ui.Ui;
 
@@ -73,8 +71,7 @@ public final class KeyCaptureActivity extends Activity {
                     Math.round(getResources().getDisplayMetrics().heightPixels * 0.15f)));
         }
 
-        HidManager manager = HidManager.get(this);
-        HidKeyboardView keyboard = new HidKeyboardView(this, new HidInput(manager));
+        HidKeyboardView keyboard = new HidKeyboardView(this, null);
         keyboard.setCaptureMode(true, this::onKeyCaptured);
         LinearLayout.LayoutParams keyboardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);

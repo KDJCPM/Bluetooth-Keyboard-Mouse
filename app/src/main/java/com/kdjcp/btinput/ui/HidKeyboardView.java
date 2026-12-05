@@ -736,7 +736,9 @@ public final class HidKeyboardView extends View {
     protected void onDetachedFromWindow() {
         stopRepeat();
         releaseAllPointers();
-        input.releaseAll();
+        if (input != null) {
+            input.releaseAll();
+        }
         super.onDetachedFromWindow();
     }
 }
