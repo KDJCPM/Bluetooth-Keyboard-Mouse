@@ -677,25 +677,9 @@ public final class MainActivity extends android.app.Activity implements HidManag
             return;
         }
         boolean both = prefs.showKeyboard() && prefs.showTouchpad();
-        if (!both) {
-            keyboard.setPanelAlignment(HidKeyboardView.ALIGN_CENTER,
-                    HidKeyboardView.ALIGN_CENTER);
-            return;
-        }
-        String side = prefs.touchpadSide();
-        if (Prefs.SIDE_TOP.equals(side)) {
-            keyboard.setPanelAlignment(HidKeyboardView.ALIGN_CENTER,
-                    HidKeyboardView.ALIGN_START);
-        } else if (Prefs.SIDE_BOTTOM.equals(side)) {
-            keyboard.setPanelAlignment(HidKeyboardView.ALIGN_CENTER,
-                    HidKeyboardView.ALIGN_END);
-        } else if (Prefs.SIDE_LEFT.equals(side)) {
-            keyboard.setPanelAlignment(HidKeyboardView.ALIGN_START,
-                    HidKeyboardView.ALIGN_CENTER);
-        } else {
-            keyboard.setPanelAlignment(HidKeyboardView.ALIGN_END,
-                    HidKeyboardView.ALIGN_CENTER);
-        }
+        keyboard.setFixedAspect(!both);
+        keyboard.setPanelAlignment(HidKeyboardView.ALIGN_CENTER,
+                HidKeyboardView.ALIGN_CENTER);
     }
 
     private void updateKeyboardSizeRowVisibility() {
@@ -993,7 +977,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         body.addView(Ui.spacer(this, 12));
-        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.6.0 · GitHub Actions 构建",
+        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.7.0 · GitHub Actions 构建",
                 10.5f, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         body.addView(version);
@@ -1051,7 +1035,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                         + "4. 连接后，主机不需要安装任何软件，键盘和相对鼠标直接可用。\n\n"
                         + "普通模式\n"
                         + "· 工具栏可开关键盘/触摸板，布局里可把触摸板放到键盘的上/下/左/右。\n"
-                        + "· 键盘保持固定宽高比，并与触摸板无间隙贴边；“键盘大小”滑杆移动分割线。\n"
+                        + "· 键盘固定宽高比，一边贴触摸板、对边贴工作区外缘；“键盘大小”滑杆移动分割线。\n"
                         + "· 触摸板：单指移动；长按 300ms 后移动为按住左键拖动；双指滚动；双指轻点右键；三指轻点中键。\n"
                         + "· 触摸板下方有左键/中键/右键；中键上滑动进入滚动，滑出按钮也不会中断。\n\n"
                         + "悬浮模式\n"
@@ -1089,7 +1073,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
         LinearLayout body = Ui.column(this);
         TextView text = Ui.text(this,
-                "蓝牙键盘鼠标 v1.6.0\n\n"
+                "蓝牙键盘鼠标 v1.7.0\n\n"
                         + "使用 Android BluetoothHidDevice 注册标准 HID 设备，"
                         + "同时提供键盘（Report ID 1，6KRO）和相对鼠标（Report ID 2，5 键 + 滚轮）。\n\n"
                         + "主机端无需安装任何客户端，只需系统蓝牙配对。\n\n"
