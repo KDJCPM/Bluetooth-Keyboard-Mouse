@@ -275,7 +275,7 @@ public final class HidKeyboardView extends View {
             sumFactors += row.heightFactor;
         }
         float unit = (contentHeight - gapTotal) / Math.max(0.01f, sumFactors);
-        unit = Math.max(1f, Math.min(unit, Ui.dpf(getContext(), 66)));
+        unit = Math.max(1f, Math.min(unit, Ui.dpf(getContext(), 96)));
         float totalHeight = unit * sumFactors + gapTotal;
         float top = Math.max(0, (height - totalHeight) / 2f);
         float widthAvailable = width - padding * 2f;

@@ -515,7 +515,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         LinearLayout body = Ui.column(this);
 
         LinearLayout keyboardRow = Ui.switchRow(this, "显示键盘",
-                "五排 HID 键盘，支持粘滞修饰键", prefs.showKeyboard());
+                "六排 HID 键盘，含 Esc/F1–F12 行", prefs.showKeyboard());
         Switch keyboardSwitch = Ui.switchInRow(keyboardRow);
         if (keyboardSwitch != null) {
             keyboardSwitch.setOnCheckedChangeListener((buttonView, checked) -> {
