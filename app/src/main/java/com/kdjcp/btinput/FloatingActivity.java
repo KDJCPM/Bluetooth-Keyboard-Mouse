@@ -465,7 +465,9 @@ public final class FloatingActivity extends android.app.Activity
 
         openSheet = SheetDialog.show(this, "悬浮模式设置", body);
         openSheet.setOnDismissListener(dialog -> {
-            openSheet = null;
+            if (openSheet == dialog) {
+                openSheet = null;
+            }
             keyboardSwitch = null;
         });
     }

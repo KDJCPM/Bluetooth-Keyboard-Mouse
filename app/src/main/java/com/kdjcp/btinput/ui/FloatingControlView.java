@@ -132,6 +132,7 @@ public final class FloatingControlView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                bringToFront();
                 pressed = true;
                 dragging = false;
                 editing = listener.isEditing();
@@ -195,6 +196,23 @@ public final class FloatingControlView extends View {
         float maxTop = Math.max(0, parent.getHeight() - getHeight());
         float left = Math.max(0, Math.min(maxLeft, startLeft + dx));
         float top = Math.max(0, Math.min(maxTop, startTop + dy));
+        float snap = Ui.dpf(getContext(), 10);
+        float centerLeft = maxLeft / 2f;
+        float centerTop = maxTop / 2f;
+        if (left < snap) {
+            left = 0;
+        } else if (Math.abs(left - centerLeft) < snap) {
+            left = centerLeft;
+        } else if (maxLeft - left < snap) {
+            left = maxLeft;
+        }
+        if (top < snap) {
+            top = 0;
+        } else if (Math.abs(top - centerTop) < snap) {
+            top = centerTop;
+        } else if (maxTop - top < snap) {
+            top = maxTop;
+        }
         control.x = maxLeft <= 0 ? 0 : left / maxLeft;
         control.y = maxTop <= 0 ? 0 : top / maxTop;
         parent.requestLayout();

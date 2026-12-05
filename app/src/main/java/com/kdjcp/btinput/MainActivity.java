@@ -659,7 +659,11 @@ public final class MainActivity extends android.app.Activity implements HidManag
         body.addView(footer);
 
         openSheet = SheetDialog.show(this, "布局与手势", body);
-        openSheet.setOnDismissListener(d -> openSheet = null);
+        openSheet.setOnDismissListener(d -> {
+            if (openSheet == d) {
+                openSheet = null;
+            }
+        });
     }
 
     private SeekBar.OnSeekBarChangeListener simpleSeek(LinearLayout row,
@@ -798,7 +802,11 @@ public final class MainActivity extends android.app.Activity implements HidManag
 
         holder[0] = SheetDialog.show(this, "蓝牙连接", body);
         openSheet = holder[0];
-        openSheet.setOnDismissListener(d -> openSheet = null);
+        openSheet.setOnDismissListener(d -> {
+            if (openSheet == d) {
+                openSheet = null;
+            }
+        });
     }
 
     private View buildDeviceRow(BluetoothDevice device, Dialog[] holder) {
@@ -955,7 +963,11 @@ public final class MainActivity extends android.app.Activity implements HidManag
         body.addView(version);
 
         openSheet = SheetDialog.show(this, "更多设置", body);
-        openSheet.setOnDismissListener(d -> openSheet = null);
+        openSheet.setOnDismissListener(d -> {
+            if (openSheet == d) {
+                openSheet = null;
+            }
+        });
     }
 
     private void showHelp() {
@@ -992,7 +1004,11 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         openSheet = SheetDialog.show(this, "使用说明", body);
-        openSheet.setOnDismissListener(d -> openSheet = null);
+        openSheet.setOnDismissListener(d -> {
+            if (openSheet == d) {
+                openSheet = null;
+            }
+        });
     }
 
     private void showAbout() {
@@ -1022,7 +1038,11 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         openSheet = SheetDialog.show(this, "关于", body);
-        openSheet.setOnDismissListener(d -> openSheet = null);
+        openSheet.setOnDismissListener(d -> {
+            if (openSheet == d) {
+                openSheet = null;
+            }
+        });
     }
 
     private void makeDiscoverable() {
