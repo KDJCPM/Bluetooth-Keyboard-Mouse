@@ -1,6 +1,6 @@
 # 蓝牙键盘鼠标 · Bluetooth Keyboard & Mouse
 
-> **v1.3.1 回退版**：布局与行为回退到 v1.3，仅提升版本号以便覆盖安装更高版本。
+> **v1.3.2**：在 v1.3 布局基础上新增“触碰键盘/触摸板进入全屏焦点模式”。
 
 把 Android 手机变成一台**标准蓝牙 HID 键盘 + 相对鼠标**。电脑、平板、Android TV 等主机只需要在系统蓝牙设置中配对，**主机端无需安装任何软件**。
 
@@ -17,6 +17,8 @@ APK 由 GitHub Actions 自动编译，仓库不保存构建产物。
 
 ### 普通模式
 
+- 轻触键盘或触摸板立即进入全屏焦点模式：只保留对应键盘/触摸板，隐藏标题、状态卡和工具栏
+- 按 Android 返回键退出焦点模式，恢复其他控件与键盘/触摸板布局
 - 六排屏幕键盘：顶部 Esc / F1–F12 功能键行 + 字母、数字、符号、方向键、Enter、Tab、退格等
 - 相对触摸板：单指移动、**长按 300ms 后移动 = 按住左键拖动**、双指滚动、双指轻点右键、三指轻点中键
 - 触摸板下方新增 **左键 / 中键 / 右键** 按键条；中键单击为中键点击，在中键上滑动则进入滚轮模式，手指滑出按钮范围也会持续滚动直到离开屏幕
@@ -132,7 +134,7 @@ app/src/main/java/com/kdjcp/btinput/
 
 1. 安装 JDK 17 与 Android SDK 35
 2. 执行 `./gradlew assembleDebug`
-3. 上传 `Bluetooth-Keyboard-Mouse-v1.3.1-debug.apk` 构建产物
+3. 上传 `Bluetooth-Keyboard-Mouse-v1.3.2-debug.apk` 构建产物
 4. 更新滚动预发布 Release `latest-build`
 
 也可以在 Actions 页面手动运行 `workflow_dispatch`。本地构建不是必需的。

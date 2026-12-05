@@ -50,10 +50,16 @@ public final class MainActivity extends android.app.Activity implements HidManag
     private HidInput input;
     private Prefs prefs;
 
+    private FrameLayout root;
     private HidKeyboardView keyboard;
     private TouchpadView touchpad;
     private LinearLayout touchpadPane;
+    private MouseButtonBar mouseBar;
     private SplitPaneLayout split;
+    private View headerView;
+    private View bannerView;
+    private View toolbarView;
+    private boolean focusMode;
 
     private TextView statusTitle;
     private TextView statusSub;
@@ -106,7 +112,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
     }
 
     private void buildUi() {
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
         root.addView(new BackdropView(this), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -118,9 +124,10 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        content.addView(buildHeader());
+        headerView = buildHeader();
+        content.addView(headerView);
 
-        LinearLayout banner = buildStatusBanner();
+        bannerView = buildStatusBanner();
         LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -128,7 +135,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         bannerLp.rightMargin = Ui.dp(this, 14);
         bannerLp.topMargin = Ui.dp(this, 2);
         bannerLp.bottomMargin = Ui.dp(this, 6);
-        content.addView(banner, bannerLp);
+        content.addView(bannerView, bannerLp);
 
         keyboard = new HidKeyboardView(this, input);
         touchpad = new TouchpadView(this, input, prefs);
@@ -136,7 +143,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         touchpadPane = Ui.column(this);
         touchpadPane.addView(touchpad, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        MouseButtonBar mouseBar = new MouseButtonBar(this, input);
+        mouseBar = new MouseButtonBar(this, input);
         LinearLayout.LayoutParams mouseBarLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58));
         mouseBarLp.topMargin = Ui.dp(this, 6);
@@ -150,7 +157,30 @@ public final class MainActivity extends android.app.Activity implements HidManag
         splitLp.bottomMargin = Ui.dp(this, 6);
         content.addView(split, splitLp);
 
-        content.addView(buildToolbar());
+        toolbarView = buildToolbar();
+        content.addView(toolbarView);
+
+        keyboard.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                    && !focusMode) {
+                enterFocusMode(true);
+            }
+            return false;
+        });
+        touchpad.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                    && !focusMode) {
+                enterFocusMode(false);
+            }
+            return false;
+        });
+        mouseBar.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                    && !focusMode) {
+                enterFocusMode(false);
+            }
+            return false;
+        });
 
         setContentView(root);
         applyInsets(root);
@@ -332,7 +362,49 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
     }
 
+    private void enterFocusMode(boolean keyboardFocus) {
+        if (focusMode) {
+            return;
+        }
+        focusMode = true;
+        headerView.setVisibility(View.GONE);
+        bannerView.setVisibility(View.GONE);
+        toolbarView.setVisibility(View.GONE);
+        keyboard.setVisibility(keyboardFocus ? View.VISIBLE : View.GONE);
+        touchpadPane.setVisibility(keyboardFocus ? View.GONE : View.VISIBLE);
+        touchpad.setVisibility(keyboardFocus ? View.GONE : View.VISIBLE);
+        touchpad.setFullscreen(!keyboardFocus);
+        setSplitMargins(0, 0, 0, 0);
+    }
+
+    private void exitFocusMode() {
+        if (!focusMode) {
+            return;
+        }
+        focusMode = false;
+        headerView.setVisibility(View.VISIBLE);
+        bannerView.setVisibility(View.VISIBLE);
+        toolbarView.setVisibility(View.VISIBLE);
+        touchpad.setFullscreen(false);
+        setSplitMargins(12, 2, 12, 6);
+        applyVisibility();
+    }
+
+    private void setSplitMargins(int left, int top, int right, int bottom) {
+        ViewGroup.LayoutParams params = split.getLayoutParams();
+        if (params instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) params;
+            lp.setMargins(Ui.dp(this, left), Ui.dp(this, top),
+                    Ui.dp(this, right), Ui.dp(this, bottom));
+            split.setLayoutParams(lp);
+        }
+    }
+
     private void handleBack() {
+        if (focusMode) {
+            exitFocusMode();
+            return;
+        }
         if (openSheet != null && openSheet.isShowing()) {
             openSheet.dismiss();
         } else {
@@ -964,7 +1036,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         body.addView(Ui.spacer(this, 12));
-        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.3.1 · GitHub Actions 构建",
+        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.3.2 · GitHub Actions 构建",
                 10.5f, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         body.addView(version);
@@ -1021,6 +1093,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                         + "3. 在电脑、平板或 Android TV 的系统蓝牙设置中搜索手机，完成配对。\n"
                         + "4. 连接后，主机不需要安装任何软件，键盘和相对鼠标直接可用。\n\n"
                         + "普通模式\n"
+                        + "· 轻触键盘/触摸板进入全屏焦点模式，按返回键恢复标题、状态卡和工具栏。\n"
                         + "· 工具栏可开关键盘/触摸板，布局里可把触摸板放到键盘的上/下/左/右。\n"
                         + "· 两个大小滑块分别调整键盘和触摸板比例。\n"
                         + "· 触摸板：单指移动；长按 300ms 后移动为按住左键拖动；双指滚动；双指轻点右键；三指轻点中键。\n"
@@ -1060,7 +1133,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
         LinearLayout body = Ui.column(this);
         TextView text = Ui.text(this,
-                "蓝牙键盘鼠标 v1.3.1\n\n"
+                "蓝牙键盘鼠标 v1.3.2\n\n"
                         + "使用 Android BluetoothHidDevice 注册标准 HID 设备，"
                         + "同时提供键盘（Report ID 1，6KRO）和相对鼠标（Report ID 2，5 键 + 滚轮）。\n\n"
                         + "主机端无需安装任何客户端，只需系统蓝牙配对。\n\n"
