@@ -56,11 +56,11 @@ public final class Prefs {
     }
 
     public float keyboardScale() {
-        return clamp(sp.getFloat("keyboard_scale", 1.0f), 0.6f, 1.4f);
+        return clamp(sp.getFloat("keyboard_scale", 1.0f), 0.6f, 1.2f);
     }
 
     public void setKeyboardScale(float value) {
-        sp.edit().putFloat("keyboard_scale", clamp(value, 0.6f, 1.4f)).apply();
+        sp.edit().putFloat("keyboard_scale", clamp(value, 0.6f, 1.2f)).apply();
     }
 
     public float touchpadScale() {

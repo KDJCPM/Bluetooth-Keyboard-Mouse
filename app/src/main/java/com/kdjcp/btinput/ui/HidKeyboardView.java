@@ -34,6 +34,8 @@ public final class HidKeyboardView extends View {
     private static final int KIND_LAYER = 3;
     private static final int KIND_LANG = 4;
     private static final int KIND_MOD = 5;
+    private static final float KEYBOARD_ASPECT = 1.55f;
+    private static final float BASE_FIT = 0.92f;
 
     private static final class Key {
         int kind = KIND_KEY;
@@ -83,6 +85,7 @@ public final class HidKeyboardView extends View {
     private Runnable repeatRunnable;
     private boolean captureMode;
     private CaptureListener captureListener;
+    private float scale = 1f;
 
     public HidKeyboardView(Context context, HidInput input) {
         super(context);
@@ -236,6 +239,12 @@ public final class HidKeyboardView extends View {
         captureListener = listener;
     }
 
+    public void setScale(float scale) {
+        this.scale = Math.max(0.4f, Math.min(1.3f, scale));
+        layoutKeys(getWidth(), getHeight());
+        invalidate();
+    }
+
     private boolean isSymbolLayer() {
         return symbolLayer;
     }
@@ -263,12 +272,36 @@ public final class HidKeyboardView extends View {
     }
 
     private void layoutKeys(int width, int height) {
-        if (rows.isEmpty()) {
+        if (rows.isEmpty() || width <= 0 || height <= 0) {
             return;
         }
         int padding = Ui.dp(getContext(), 6);
         float gap = Ui.dpf(getContext(), 4);
-        float contentHeight = height - padding * 2f;
+
+        float outer = Ui.dpf(getContext(), 8);
+        float maxW = width - outer * 2f;
+        float maxH = height - outer * 2f;
+        if (maxW <= 1 || maxH <= 1) {
+            return;
+        }
+        float fitW = maxW;
+        float fitH = fitW / KEYBOARD_ASPECT;
+        if (fitH > maxH) {
+            fitH = maxH;
+            fitW = fitH * KEYBOARD_ASPECT;
+        }
+        float panelW = fitW * BASE_FIT * scale;
+        float panelH = panelW / KEYBOARD_ASPECT;
+        if (panelW > maxW || panelH > maxH) {
+            float factor = Math.min(maxW / panelW, maxH / panelH);
+            panelW *= factor;
+            panelH *= factor;
+        }
+        float panelLeft = (width - panelW) / 2f;
+        float panelTop = (height - panelH) / 2f;
+        panel.set(panelLeft, panelTop, panelLeft + panelW, panelTop + panelH);
+
+        float contentHeight = panelH - padding * 2f;
         float gapTotal = gap * Math.max(0, rows.size() - 1);
         float sumFactors = 0f;
         for (Row row : rows) {
@@ -277,14 +310,14 @@ public final class HidKeyboardView extends View {
         float unit = (contentHeight - gapTotal) / Math.max(0.01f, sumFactors);
         unit = Math.max(1f, Math.min(unit, Ui.dpf(getContext(), 96)));
         float totalHeight = unit * sumFactors + gapTotal;
-        float top = Math.max(0, (height - totalHeight) / 2f);
-        float widthAvailable = width - padding * 2f;
+        float top = panelTop + padding + Math.max(0, (contentHeight - totalHeight) / 2f);
+        float widthAvailable = panelW - padding * 2f;
         float y = top;
         for (Row row : rows) {
             int count = row.keys.size();
             float gaps = gap * Math.max(0, count - 1);
             float usable = Math.max(1f, widthAvailable - gaps);
-            float x = padding;
+            float x = panelLeft + padding;
             float rowHeight = unit * row.heightFactor;
             for (Key key : row.keys) {
                 float keyWidth = usable * (key.weight / row.totalWeight);
@@ -298,15 +331,20 @@ public final class HidKeyboardView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        panel.set(0.5f, 0.5f, getWidth() - 0.5f, getHeight() - 0.5f);
-        backgroundPaint.setShader(new LinearGradient(0, 0, 0, getHeight(),
+        if (panel.width() <= 0 || panel.height() <= 0) {
+            layoutKeys(getWidth(), getHeight());
+        }
+        if (panel.width() <= 0 || panel.height() <= 0) {
+            return;
+        }
+        float radius = Math.min(Ui.dpf(getContext(), 18),
+                Math.min(panel.width(), panel.height()) / 2f);
+        backgroundPaint.setShader(new LinearGradient(0, panel.top, 0, panel.bottom,
                 0xFF121C31, 0xFF0B1322, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(panel, Ui.dpf(getContext(), 18),
-                Ui.dpf(getContext(), 18), backgroundPaint);
+        canvas.drawRoundRect(panel, radius, radius, backgroundPaint);
         backgroundPaint.setShader(null);
         borderPaint.setColor(0xFF273655);
-        canvas.drawRoundRect(panel, Ui.dpf(getContext(), 18),
-                Ui.dpf(getContext(), 18), borderPaint);
+        canvas.drawRoundRect(panel, radius, radius, borderPaint);
 
         for (Row row : rows) {
             for (Key key : row.keys) {

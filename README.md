@@ -20,7 +20,8 @@ APK 由 GitHub Actions 自动编译，仓库不保存构建产物。
 - 触摸板下方新增 **左键 / 中键 / 右键** 按键条；中键单击为中键点击，在中键上滑动则进入滚轮模式，手指滑出按钮范围也会持续滚动直到离开屏幕
 - 键盘 / 触摸板可分别开启或关闭（至少保留一个）
 - 触摸板可放在键盘的**上 / 下 / 左 / 右**
-- 键盘、触摸板大小分别可调（60% – 140%）
+- 键盘使用固定宽高比并在键盘区内居中；单个“键盘大小”滑杆（60% – 120%）缩放键盘
+- 键盘区/触摸板区比例固定，触摸板自动占据剩余区域，不再单独调节触摸板大小
 - 触摸板灵敏度可调
 - 布局和比例持久化，旋转屏幕后仍然适用
 
@@ -130,7 +131,7 @@ app/src/main/java/com/kdjcp/btinput/
 
 1. 安装 JDK 17 与 Android SDK 35
 2. 执行 `./gradlew assembleDebug`
-3. 上传 `Bluetooth-Keyboard-Mouse-v1.3.0-debug.apk` 构建产物
+3. 上传 `Bluetooth-Keyboard-Mouse-v1.4.0-debug.apk` 构建产物
 4. 更新滚动预发布 Release `latest-build`
 
 也可以在 Actions 页面手动运行 `workflow_dispatch`。本地构建不是必需的。
