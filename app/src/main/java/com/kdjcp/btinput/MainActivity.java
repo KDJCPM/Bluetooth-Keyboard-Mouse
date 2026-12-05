@@ -489,22 +489,24 @@ public final class MainActivity extends android.app.Activity implements HidManag
         applyVisibility();
     }
 
-    private void setKeyboardVisible(boolean visible) {
+    private boolean setKeyboardVisible(boolean visible) {
         if (!visible && !prefs.showTouchpad()) {
             Ui.toast(this, "键盘和触摸板至少保留一个");
-            return;
+            return false;
         }
         prefs.setShowKeyboard(visible);
         applyVisibility();
+        return true;
     }
 
-    private void setTouchpadVisible(boolean visible) {
+    private boolean setTouchpadVisible(boolean visible) {
         if (!visible && !prefs.showKeyboard()) {
             Ui.toast(this, "键盘和触摸板至少保留一个");
-            return;
+            return false;
         }
         prefs.setShowTouchpad(visible);
         applyVisibility();
+        return true;
     }
 
     private void applyVisibility() {
@@ -531,8 +533,11 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 "五排 HID 键盘，支持粘滞修饰键", prefs.showKeyboard());
         Switch keyboardSwitch = Ui.switchInRow(keyboardRow);
         if (keyboardSwitch != null) {
-            keyboardSwitch.setOnCheckedChangeListener((buttonView, checked) ->
-                    setKeyboardVisible(checked));
+            keyboardSwitch.setOnCheckedChangeListener((buttonView, checked) -> {
+                if (!setKeyboardVisible(checked)) {
+                    buttonView.setChecked(true);
+                }
+            });
         }
         body.addView(keyboardRow);
 
@@ -540,8 +545,11 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 "单指移动，双指滚动，轻点为鼠标按键", prefs.showTouchpad());
         Switch touchpadSwitch = Ui.switchInRow(touchpadRow);
         if (touchpadSwitch != null) {
-            touchpadSwitch.setOnCheckedChangeListener((buttonView, checked) ->
-                    setTouchpadVisible(checked));
+            touchpadSwitch.setOnCheckedChangeListener((buttonView, checked) -> {
+                if (!setTouchpadVisible(checked)) {
+                    buttonView.setChecked(true);
+                }
+            });
         }
         body.addView(touchpadRow);
 

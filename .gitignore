@@ -10,3 +10,5 @@ app/release/
 *.aab
 
 refs/
+
+dist/

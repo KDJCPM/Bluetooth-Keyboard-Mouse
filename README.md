@@ -117,12 +117,29 @@ app/src/main/java/com/kdjcp/btinput/
 
 也可以在 Actions 页面手动运行 `workflow_dispatch`。本地构建不是必需的。
 
+仓库内的 `keystore/debug.keystore` 是固定的 **调试签名**（密码公开），用于让连续的滚动构建可以覆盖安装；它不是发布签名，也不应复用于上架商店的正式版本。
+
 ---
 
 ## 设计参考
 
 - 普通模式的分区布局与设置组织参考了上传的 **io.appground.blek** 应用。
-- 悬浮模式的自由摆放、编辑模式、归一化坐标和“控件永远位于内容上层”的交互参考了 [SuperTurtleDev/anland](https://github.com/SuperTurtleDev/anland) 的 `legacy` 分支中的 HUD 浮动控件设计。该仓库主体是 Anland 显示协议的 C 守护进程/生产端，不包含可直接复用的 Android HUD 视图，因此本项目按其交互模型为 HID 场景重新实现，未引入其原生显示栈。
+- 悬浮模式的自由摆放、编辑模式、归一化坐标和“控件永远位于内容上层”的交互，参考了 [SuperTurtleDev/anland](https://github.com/SuperTurtleDev/anland) `legacy` 分支中的 Android HUD 浮动控件（`consumers/anland_v5/android_consumer/app/src/main/java/com/anland/consumer/hud/`）。该 HUD 与 Anland 的 Linux 输入事件、显示协议及 GPLv3 代码强耦合，无法直接作为独立组件复用；因此本项目面向 Bluetooth HID 场景重写了等价的浮动控件层，保留其核心交互而不引入其显示栈。
+
+## 悬浮控件实现说明
+
+`legacy` 分支里的 HUD 使用 `HudButton` / `HudLayout` 做归一化坐标，`HudOverlayView` 负责编辑模式、拖动和吸附，`DefaultHudLayout2` 提供默认的“设置”等控件。本项目的对应实现是：
+
+| anland legacy HUD | 本项目 |
+| --- | --- |
+| `HudButton`（位置、尺寸、颜色、动作） | `FloatingControl` |
+| `HudOverlayView`（编辑/拖动/吸附） | `FloatingLayer` + `FloatingControlView` |
+| `DefaultHudLayout2` 默认布局 | `FloatingControl.defaults()` |
+| `HudHost`（向桌面注入输入） | `HidInput`（向主机发送 HID 报告） |
+
+因此交互模型一致，但输入后端从 Linux evdev 换成了 Android `BluetoothHidDevice`。
+
+---
 
 ## License
 

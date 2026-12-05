@@ -167,6 +167,7 @@ public final class FloatingActivity extends android.app.Activity
         root.addView(editBar, editLp);
 
         setContentView(root);
+        hideSystemBars();
         root.addOnLayoutChangeListener((v, left, top, right, bottom,
                                         oldLeft, oldTop, oldRight, oldBottom) -> {
             int height = bottom - top;
@@ -565,6 +566,14 @@ public final class FloatingActivity extends android.app.Activity
         }
         openSheet = null;
         keyboardSwitch = null;
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            hideSystemBars();
+        }
     }
 
     @Override
