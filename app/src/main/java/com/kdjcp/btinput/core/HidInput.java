@@ -102,6 +102,14 @@ public final class HidInput {
         }
     }
 
+    public synchronized void chordDown(int[] usages) {
+        pressChord(usages);
+    }
+
+    public synchronized void chordUp(int[] usages) {
+        releaseChord(usages);
+    }
+
     private void pressChord(int[] usages) {
         if (usages == null || usages.length == 0) {
             return;

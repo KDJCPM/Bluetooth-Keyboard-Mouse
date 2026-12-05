@@ -20,7 +20,7 @@ public final class FloatingControlView extends View {
         boolean isEditing();
         void onAction(FloatingControl control);
         void onTapWhileEditing(FloatingControl control);
-        void onEditRequested(FloatingControl control);
+        void onLongPress(FloatingControl control, boolean down);
         void onMoved(FloatingControl control);
     }
 
@@ -35,6 +35,7 @@ public final class FloatingControlView extends View {
     private boolean pressed;
     private boolean dragging;
     private boolean editing;
+    private boolean longPressed;
     private float downRawX;
     private float downRawY;
     private float startLeft;
@@ -42,15 +43,12 @@ public final class FloatingControlView extends View {
     private final Runnable longPress = new Runnable() {
         @Override
         public void run() {
-            if (!pressed || dragging) {
+            if (!pressed || dragging || editing || longPressed) {
                 return;
             }
-            if (!listener.isEditing()) {
-                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                listener.onEditRequested(control);
-            }
-            editing = true;
-            dragging = true;
+            longPressed = true;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            listener.onLongPress(control, true);
             invalidate();
         }
     };
@@ -135,13 +133,14 @@ public final class FloatingControlView extends View {
                 bringToFront();
                 pressed = true;
                 dragging = false;
+                longPressed = false;
                 editing = listener.isEditing();
                 downRawX = event.getRawX();
                 downRawY = event.getRawY();
                 startLeft = getLeft();
                 startTop = getTop();
                 if (!editing) {
-                    postDelayed(longPress, 360);
+                    postDelayed(longPress, 400);
                 }
                 invalidate();
                 return true;
@@ -150,9 +149,11 @@ public final class FloatingControlView extends View {
                 float dx = event.getRawX() - downRawX;
                 float dy = event.getRawY() - downRawY;
                 if (!dragging && Math.hypot(dx, dy) > touchSlop) {
-                    removeCallbacks(longPress);
-                    if (listener.isEditing()) {
+                    if (editing) {
+                        removeCallbacks(longPress);
                         dragging = true;
+                    } else if (!longPressed) {
+                        removeCallbacks(longPress);
                     }
                 }
                 if (dragging) {
@@ -163,10 +164,14 @@ public final class FloatingControlView extends View {
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(longPress);
                 boolean wasDragging = dragging;
+                boolean wasLongPressed = longPressed;
                 pressed = false;
                 dragging = false;
+                longPressed = false;
                 invalidate();
-                if (wasDragging) {
+                if (wasLongPressed) {
+                    listener.onLongPress(control, false);
+                } else if (wasDragging) {
                     listener.onMoved(control);
                 } else if (editing) {
                     listener.onTapWhileEditing(control);
@@ -177,6 +182,10 @@ public final class FloatingControlView extends View {
             }
             case MotionEvent.ACTION_CANCEL: {
                 removeCallbacks(longPress);
+                if (longPressed) {
+                    longPressed = false;
+                    listener.onLongPress(control, false);
+                }
                 pressed = false;
                 dragging = false;
                 invalidate();
@@ -221,6 +230,10 @@ public final class FloatingControlView extends View {
     @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(longPress);
+        if (longPressed) {
+            longPressed = false;
+            listener.onLongPress(control, false);
+        }
         super.onDetachedFromWindow();
     }
 }

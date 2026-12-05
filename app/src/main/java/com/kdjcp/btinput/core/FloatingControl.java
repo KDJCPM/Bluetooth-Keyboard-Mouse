@@ -174,6 +174,21 @@ public final class FloatingControl {
         c.heightDp = Math.max(32, o.optInt("h", 44));
         c.x = Math.max(0f, Math.min(1f, c.x));
         c.y = Math.max(0f, Math.min(1f, c.y));
+        // Older profiles used dedicated left/right/middle/scroll control
+        // types.  They are ordinary, editable key controls now.
+        if (TYPE_LEFT.equals(c.type)
+                || TYPE_RIGHT.equals(c.type)
+                || TYPE_MIDDLE.equals(c.type)
+                || TYPE_SCROLL_UP.equals(c.type)
+                || TYPE_SCROLL_DOWN.equals(c.type)) {
+            if (TYPE_LEFT.equals(c.type)) c.mouseAction = MOUSE_ACTION_LEFT;
+            else if (TYPE_RIGHT.equals(c.type)) c.mouseAction = MOUSE_ACTION_RIGHT;
+            else if (TYPE_MIDDLE.equals(c.type)) c.mouseAction = MOUSE_ACTION_MIDDLE;
+            else if (TYPE_SCROLL_UP.equals(c.type)) c.mouseAction = MOUSE_ACTION_SCROLL_UP;
+            else c.mouseAction = MOUSE_ACTION_SCROLL_DOWN;
+            c.type = TYPE_KEY;
+            c.usage = 0;
+        }
         return c;
     }
 
@@ -181,8 +196,14 @@ public final class FloatingControl {
         List<FloatingControl> list = new ArrayList<>();
         list.add(new FloatingControl(TYPE_SETTINGS, "⚙ 设置", 84, 44, 0.02f, 0.12f));
         list.add(new FloatingControl(TYPE_KEYBOARD, "⌨ 键盘", 76, 44, 0.78f, 0.12f));
-        list.add(new FloatingControl(TYPE_LEFT, "左键", 46, 38, 0.90f, 0.27f));
-        list.add(new FloatingControl(TYPE_RIGHT, "右键", 46, 38, 0.90f, 0.37f));
+        FloatingControl left = new FloatingControl(TYPE_KEY, "左键",
+                46, 38, 0.90f, 0.27f);
+        left.mouseAction = MOUSE_ACTION_LEFT;
+        FloatingControl right = new FloatingControl(TYPE_KEY, "右键",
+                46, 38, 0.90f, 0.37f);
+        right.mouseAction = MOUSE_ACTION_RIGHT;
+        list.add(left);
+        list.add(right);
         return list;
     }
 }

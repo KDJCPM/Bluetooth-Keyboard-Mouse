@@ -1,6 +1,5 @@
 package com.kdjcp.btinput;
 
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Color;
@@ -8,6 +7,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -26,7 +27,7 @@ import com.kdjcp.btinput.core.HidKeys;
 import com.kdjcp.btinput.core.HidManager;
 import com.kdjcp.btinput.core.Prefs;
 import com.kdjcp.btinput.ui.FloatingLayer;
-import com.kdjcp.btinput.ui.HidKeyboardView;
+import com.kdjcp.btinput.ui.HidImeEditText;
 import com.kdjcp.btinput.ui.SheetDialog;
 import com.kdjcp.btinput.ui.TouchpadView;
 import com.kdjcp.btinput.ui.Ui;
@@ -46,15 +47,22 @@ public final class FloatingActivity extends android.app.Activity
     private Prefs prefs;
     private FrameLayout root;
     private TouchpadView touchpad;
-    private HidKeyboardView keyboard;
+    private HidImeEditText imeEdit;
     private FloatingLayer floatingLayer;
     private LinearLayout editBar;
     private TextView statusPill;
     private boolean editing;
     private Dialog openSheet;
-    private Switch keyboardSwitch;
-    private AlertDialog controlEditor;
+    private Dialog controlEditor;
+    private boolean preservePendingOnDismiss;
+    private boolean preservePendingForBindingFlow;
     private ControlEditState pendingEdit;
+    private final Handler holdHandler = new Handler(Looper.getMainLooper());
+    private FloatingControl heldControl;
+    private int[] heldUsages;
+    private int heldMouseMask;
+    private int heldScrollTicks;
+    private Runnable heldScrollRunnable;
 
     private static final int REQ_CAPTURE_SINGLE = 601;
     private static final int REQ_CAPTURE_COMBO = 602;
@@ -102,7 +110,7 @@ public final class FloatingActivity extends android.app.Activity
 
         if (!prefs.sawFloatingHint()) {
             prefs.markFloatingHintSeen();
-            Ui.toast(this, "长按拖动控件；编辑模式下单击控件可改名/绑定键值");
+            Ui.toast(this, "长按控件=持续按键；布局编辑请从“设置”进入");
         }
     }
 
@@ -126,17 +134,6 @@ public final class FloatingActivity extends android.app.Activity
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        keyboard = new HidKeyboardView(this, input);
-        FrameLayout.LayoutParams keyboardLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 270));
-        keyboardLp.gravity = Gravity.BOTTOM;
-        keyboardLp.leftMargin = Ui.dp(this, 6);
-        keyboardLp.rightMargin = Ui.dp(this, 6);
-        keyboardLp.bottomMargin = Ui.dp(this, 6);
-        keyboard.setLayoutParams(keyboardLp);
-        keyboard.setVisibility(prefs.floatingKeyboard() ? View.VISIBLE : View.GONE);
-        root.addView(keyboard);
-
         List<FloatingControl> controls = prefs.floatingControls();
         boolean hasSettings = false;
         for (FloatingControl c : controls) {
@@ -159,7 +156,6 @@ public final class FloatingActivity extends android.app.Activity
                 Ui.dp(this, 12), Ui.dp(this, 7));
         statusPill.setBackground(Ui.rounded(0xB3101827, 20, this));
         statusPill.setOnClickListener(v -> showSettings());
-        statusPill.setVisibility(prefs.floatingKeyboard() ? View.GONE : View.VISIBLE);
         FrameLayout.LayoutParams statusLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -178,22 +174,13 @@ public final class FloatingActivity extends android.app.Activity
         editBar.setVisibility(View.GONE);
         root.addView(editBar, editLp);
 
+        imeEdit = new HidImeEditText(this, input);
+        FrameLayout.LayoutParams imeLp = new FrameLayout.LayoutParams(
+                1, 1, Gravity.BOTTOM | Gravity.END);
+        root.addView(imeEdit, imeLp);
+
         setContentView(root);
         hideSystemBars();
-        root.addOnLayoutChangeListener((v, left, top, right, bottom,
-                                        oldLeft, oldTop, oldRight, oldBottom) -> {
-            int height = bottom - top;
-            if (height <= 0) {
-                return;
-            }
-            int desired = Math.min(Ui.dp(this, 300),
-                    Math.max(Ui.dp(this, 190), Math.round(height * 0.47f)));
-            ViewGroup.LayoutParams lp = keyboard.getLayoutParams();
-            if (lp.height != desired) {
-                lp.height = desired;
-                keyboard.setLayoutParams(lp);
-            }
-        });
         updateStatus();
     }
 
@@ -258,33 +245,8 @@ public final class FloatingActivity extends android.app.Activity
         statusPill.setTextColor(color);
     }
 
-    private void toggleKeyboard() {
-        boolean show = keyboard.getVisibility() != View.VISIBLE;
-        keyboard.setVisibility(show ? View.VISIBLE : View.GONE);
-        prefs.setFloatingKeyboard(show);
-        if (keyboardSwitch != null) {
-            keyboardSwitch.setChecked(show);
-        }
-        if (show) {
-            keyboard.bringToFront();
-            floatingLayer.bringToFront();
-            editBar.bringToFront();
-        }
-        updateStatusVisibility();
-    }
-
-    private void setKeyboardVisible(boolean visible) {
-        keyboard.setVisibility(visible ? View.VISIBLE : View.GONE);
-        prefs.setFloatingKeyboard(visible);
-        if (keyboardSwitch != null) {
-            keyboardSwitch.setChecked(visible);
-        }
-        updateStatusVisibility();
-    }
-
     private void updateStatusVisibility() {
-        boolean keyboardVisible = keyboard != null && keyboard.getVisibility() == View.VISIBLE;
-        statusPill.setVisibility(editing || keyboardVisible ? View.GONE : View.VISIBLE);
+        statusPill.setVisibility(editing ? View.GONE : View.VISIBLE);
     }
 
     private void setEditing(boolean value) {
@@ -310,7 +272,7 @@ public final class FloatingActivity extends android.app.Activity
                 showSettings();
                 break;
             case FloatingControl.TYPE_KEYBOARD:
-                toggleKeyboard();
+                showSystemKeyboard();
                 break;
             case FloatingControl.TYPE_LEFT:
                 input.click(HidKeys.MOUSE_LEFT);
@@ -370,13 +332,93 @@ public final class FloatingActivity extends android.app.Activity
 
     @Override
     public void onFloatingTapWhileEditing(FloatingControl control) {
-        showControlEditor(control);
+        if (control == null) {
+            return;
+        }
+        if (control.isSettings()) {
+            showSettings();
+        } else if (FloatingControl.TYPE_KEYBOARD.equals(control.type)) {
+            showSystemKeyboard();
+        } else {
+            showControlEditor(control);
+        }
     }
 
     @Override
-    public void onFloatingEditRequested(FloatingControl control) {
-        if (!editing) {
-            setEditing(true);
+    public void onFloatingLongPress(FloatingControl control, boolean down) {
+        if (down) {
+            beginHeldControl(control);
+        } else {
+            releaseHeldControl();
+        }
+    }
+
+    private void beginHeldControl(FloatingControl control) {
+        releaseHeldControl();
+        if (control == null || !control.isKeyControl()) {
+            return;
+        }
+        List<Integer> binding = control.binding();
+        int[] usages = new int[binding.size()];
+        for (int i = 0; i < binding.size(); i++) {
+            usages[i] = binding.get(i);
+        }
+        int mask = HidKeys.mouseActionMask(control.mouseAction);
+        int scrollTicks = 0;
+        if (control.mouseAction == FloatingControl.MOUSE_ACTION_SCROLL_UP) {
+            scrollTicks = 3;
+        } else if (control.mouseAction == FloatingControl.MOUSE_ACTION_SCROLL_DOWN) {
+            scrollTicks = -3;
+        }
+        if (usages.length == 0 && mask == 0 && scrollTicks == 0) {
+            return;
+        }
+        heldControl = control;
+        heldUsages = usages;
+        heldMouseMask = mask;
+        heldScrollTicks = scrollTicks;
+        if (usages.length > 0) {
+            input.chordDown(usages);
+        }
+        if (mask != 0) {
+            input.mouseButton(mask, true);
+        }
+        if (scrollTicks != 0) {
+            input.scroll(scrollTicks);
+            heldScrollRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    if (heldScrollTicks == 0) {
+                        return;
+                    }
+                    input.scroll(heldScrollTicks);
+                    holdHandler.postDelayed(this, 85);
+                }
+            };
+            holdHandler.postDelayed(heldScrollRunnable, 85);
+        }
+    }
+
+    private void releaseHeldControl() {
+        if (heldScrollRunnable != null) {
+            holdHandler.removeCallbacks(heldScrollRunnable);
+            heldScrollRunnable = null;
+        }
+        if (heldMouseMask != 0) {
+            input.mouseButton(heldMouseMask, false);
+        }
+        if (heldUsages != null && heldUsages.length > 0) {
+            input.chordUp(heldUsages);
+        }
+        heldControl = null;
+        heldUsages = null;
+        heldMouseMask = 0;
+        heldScrollTicks = 0;
+    }
+
+    private void showSystemKeyboard() {
+        if (imeEdit != null) {
+            imeEdit.showIme();
         }
     }
 
@@ -404,21 +446,16 @@ public final class FloatingActivity extends android.app.Activity
         body.addView(stateCard);
         body.addView(Ui.spacer(this, 12));
 
-        keyboardSwitch = Ui.switchView(this, keyboard.getVisibility() == View.VISIBLE);
-        LinearLayout keyboardRow = Ui.switchRow(this, "显示屏幕键盘",
-                "键盘会浮在触摸板上方，浮动控件仍在最上层", keyboardSwitch.isChecked());
-        Switch kb = Ui.switchInRow(keyboardRow);
-        if (kb != null) {
-            kb.setChecked(keyboardSwitch.isChecked());
-            kb.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                keyboardSwitch = (Switch) buttonView;
-                setKeyboardVisible(isChecked);
-            });
-        }
-        body.addView(keyboardRow);
+        TextView systemKeyboard = Ui.button(this, "调用系统键盘", false);
+        systemKeyboard.setOnClickListener(v -> {
+            dismissSheet();
+            showSystemKeyboard();
+        });
+        body.addView(systemKeyboard);
+        body.addView(Ui.spacer(this, 10));
 
         LinearLayout editRow = Ui.switchRow(this, "编辑浮动控件",
-                "也可以长按任意控件直接拖动", editing);
+                "打开后可拖动控件；“设置/键盘”控件保持固定", editing);
         Switch editSwitch = Ui.switchInRow(editRow);
         if (editSwitch != null) {
             editSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -479,10 +516,10 @@ public final class FloatingActivity extends android.app.Activity
 
         body.addView(Ui.spacer(this, 10));
         TextView hint = Ui.text(this,
-                "· 拖动控件可任意摆放，位置会随屏幕旋转保持比例。\n"
+                "· 长按控件 = 持续按住该按键；单击仍为普通点按。\n"
                         + "· 编辑布局时单击控件可改名、绑定单键/组合键或删除。\n"
                         + "· 添加控件会先创建一个未绑定键值的空白控件。\n"
-                        + "· 触摸板铺满全屏，所有浮动控件始终位于它的上层。",
+                        + "· “键盘”控件调用系统输入法，“设置”控件打开此面板。",
                 11.5f, Ui.MUTED, false);
         hint.setLineSpacing(Ui.dpf(this, 3), 1f);
         body.addView(hint);
@@ -509,7 +546,6 @@ public final class FloatingActivity extends android.app.Activity
             if (openSheet == dialog) {
                 openSheet = null;
             }
-            keyboardSwitch = null;
         });
     }
 
@@ -526,7 +562,8 @@ public final class FloatingActivity extends android.app.Activity
     }
 
     private void showControlEditor(FloatingControl control) {
-        if (control == null) {
+        if (control == null || control.isSettings()
+                || FloatingControl.TYPE_KEYBOARD.equals(control.type)) {
             return;
         }
         if (controlEditor != null && controlEditor.isShowing()) {
@@ -579,6 +616,7 @@ public final class FloatingActivity extends android.app.Activity
             TextView change = Ui.smallButton(this, "更改键值", true);
             change.setOnClickListener(v -> {
                 state.name = name.getText().toString().trim();
+                preservePendingOnDismiss = true;
                 if (controlEditor != null) {
                     controlEditor.dismiss();
                 }
@@ -648,55 +686,60 @@ public final class FloatingActivity extends android.app.Activity
             body.addView(deleteHint);
         }
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("编辑控件")
-                .setView(body)
-                .setNegativeButton("关闭", null)
-                .setPositiveButton("确定", null)
-                .create();
-        dialog.setCanceledOnTouchOutside(false);
-        dialog.setOnShowListener(ignored -> {
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Ui.TEXT_DIM);
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Ui.PRIMARY);
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                    .setOnClickListener(v -> {
-                        pendingEdit = null;
-                        dialog.dismiss();
-                    });
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                    .setOnClickListener(v -> {
-                        String newName = name.getText().toString().trim();
-                        state.name = newName;
-                        if (state.delete && !control.isSettings()) {
-                            floatingLayer.removeControl(control);
-                        } else {
-                            if (control.isKeyControl()) {
-                                control.setBinding(state.combo);
-                                control.mouseAction = state.mouseAction;
-                            }
-                            if (!newName.isEmpty()) {
-                                control.label = newName;
-                            } else if (control.isKeyControl()) {
-                                control.label = control.bindingLabel().equals("未绑定")
-                                        ? "新控件" : control.bindingLabel();
-                            }
-                        }
-                        prefs.saveFloatingControls(floatingLayer.getControls());
-                        floatingLayer.refreshControls();
-                        pendingEdit = null;
-                        dialog.dismiss();
-                    });
+        body.addView(Ui.spacer(this, 18));
+        LinearLayout footer = Ui.row(this);
+        TextView close = Ui.button(this, "关闭", false);
+        close.setOnClickListener(v -> {
+            pendingEdit = null;
+            if (controlEditor != null) {
+                controlEditor.dismiss();
+            }
         });
-        dialog.setOnCancelListener(d -> pendingEdit = null);
-        dialog.setOnDismissListener(d -> {
+        footer.addView(close, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView confirm = Ui.button(this, "确定", true);
+        confirm.setOnClickListener(v -> {
+            String newName = name.getText().toString().trim();
+            state.name = newName;
+            if (state.delete && !control.isSettings()) {
+                floatingLayer.removeControl(control);
+            } else {
+                if (control.isKeyControl()) {
+                    control.setBinding(state.combo);
+                    control.mouseAction = state.mouseAction;
+                }
+                if (!newName.isEmpty()) {
+                    control.label = newName;
+                } else if (control.isKeyControl()) {
+                    control.label = control.bindingLabel().equals("未绑定")
+                            ? "新控件" : control.bindingLabel();
+                }
+            }
+            prefs.saveFloatingControls(floatingLayer.getControls());
+            floatingLayer.refreshControls();
+            pendingEdit = null;
+            if (controlEditor != null) {
+                controlEditor.dismiss();
+            }
+        });
+        LinearLayout.LayoutParams confirmLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        confirmLp.leftMargin = Ui.dp(this, 8);
+        footer.addView(confirm, confirmLp);
+        body.addView(footer);
+
+        controlEditor = SheetDialog.show(this, "编辑控件", body);
+        controlEditor.setOnDismissListener(d -> {
             if (controlEditor == d) {
                 controlEditor = null;
             }
+            if (!preservePendingOnDismiss) {
+                pendingEdit = null;
+            }
+            preservePendingOnDismiss = false;
         });
-        controlEditor = dialog;
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(
+        if (controlEditor.getWindow() != null) {
+            controlEditor.getWindow().setSoftInputMode(
                     WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         }
     }
@@ -706,31 +749,60 @@ public final class FloatingActivity extends android.app.Activity
             return;
         }
         final ControlEditState state = pendingEdit;
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("更改键值")
-                .setItems(new String[]{"单键", "组合键"}, (d, which) -> {
-                    if (which == 0) {
-                        Intent intent = new Intent(this, KeyCaptureActivity.class);
-                        intent.putExtra(KeyCaptureActivity.EXTRA_MODE,
-                                KeyCaptureActivity.MODE_SINGLE);
-                        intent.putExtra(KeyCaptureActivity.EXTRA_MOUSE,
-                                state.mouseAction);
-                        startActivityForResult(intent, REQ_CAPTURE_SINGLE);
-                    } else {
-                        Intent intent = new Intent(this, KeyCaptureActivity.class);
-                        intent.putExtra(KeyCaptureActivity.EXTRA_MODE,
-                                KeyCaptureActivity.MODE_COMBO);
-                        intent.putExtra(KeyCaptureActivity.EXTRA_COMBO,
-                                toArray(state.combo));
-                        intent.putExtra(KeyCaptureActivity.EXTRA_MOUSE,
-                                state.mouseAction);
-                        startActivityForResult(intent, REQ_CAPTURE_COMBO);
-                    }
-                })
-                .setPositiveButton("返回", (d, w) -> showControlEditor(state.control))
-                .create();
-        dialog.setOnCancelListener(d -> showControlEditor(state.control));
-        dialog.show();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout body = Ui.column(this);
+        body.addView(Ui.text(this, "选择键值类型", 11, Ui.MUTED, true));
+        body.addView(Ui.spacer(this, 8));
+
+        TextView single = Ui.button(this, "单键", false);
+        single.setOnClickListener(v -> {
+            preservePendingForBindingFlow = true;
+            if (holder[0] != null) holder[0].dismiss();
+            startCapture(KeyCaptureActivity.MODE_SINGLE, state, REQ_CAPTURE_SINGLE);
+        });
+        body.addView(single, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        body.addView(Ui.spacer(this, 8));
+        TextView combo = Ui.button(this, "组合键", false);
+        combo.setOnClickListener(v -> {
+            preservePendingForBindingFlow = true;
+            if (holder[0] != null) holder[0].dismiss();
+            startCapture(KeyCaptureActivity.MODE_COMBO, state, REQ_CAPTURE_COMBO);
+        });
+        body.addView(combo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        body.addView(Ui.spacer(this, 18));
+        LinearLayout footer = Ui.row(this);
+        footer.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        TextView back = Ui.button(this, "返回", false);
+        back.setOnClickListener(v -> {
+            preservePendingForBindingFlow = true;
+            if (holder[0] != null) holder[0].dismiss();
+            showControlEditor(state.control);
+        });
+        footer.addView(back, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        body.addView(footer);
+
+        holder[0] = SheetDialog.show(this, "更改键值", body);
+        holder[0].setOnDismissListener(d -> {
+            if (!preservePendingForBindingFlow) {
+                pendingEdit = null;
+            }
+            preservePendingForBindingFlow = false;
+        });
+    }
+
+    private void startCapture(String mode, ControlEditState state, int requestCode) {
+        Intent intent = new Intent(this, KeyCaptureActivity.class);
+        intent.putExtra(KeyCaptureActivity.EXTRA_MODE, mode);
+        intent.putExtra(KeyCaptureActivity.EXTRA_COMBO, toArray(state.combo));
+        intent.putExtra(KeyCaptureActivity.EXTRA_MOUSE, state.mouseAction);
+        startActivityForResult(intent, requestCode);
     }
 
     private static String bindingLabel(List<Integer> combo, int mouseAction) {
@@ -794,18 +866,35 @@ public final class FloatingActivity extends android.app.Activity
     }
 
     private void confirmReset() {
-        new AlertDialog.Builder(this)
-                .setTitle("重置悬浮布局")
-                .setMessage("恢复默认的“设置 / 键盘 / 左键 / 右键”布局？")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("重置", (dialog, which) -> {
-                    prefs.resetFloatingControls();
-                    List<FloatingControl> defaults = FloatingControl.defaults();
-                    floatingLayer.replaceControls(defaults);
-                    prefs.saveFloatingControls(defaults);
-                    setEditing(true);
-                })
-                .show();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout body = Ui.column(this);
+        body.addView(Ui.text(this,
+                "恢复默认的“设置 / 键盘 / 左键 / 右键”布局？",
+                12, Ui.TEXT_DIM, false));
+        body.addView(Ui.spacer(this, 18));
+        LinearLayout footer = Ui.row(this);
+        TextView close = Ui.button(this, "关闭", false);
+        close.setOnClickListener(v -> {
+            if (holder[0] != null) holder[0].dismiss();
+        });
+        footer.addView(close, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView reset = Ui.button(this, "重置", true);
+        reset.setOnClickListener(v -> {
+            prefs.resetFloatingControls();
+            List<FloatingControl> defaults = FloatingControl.defaults();
+            floatingLayer.replaceControls(defaults);
+            prefs.saveFloatingControls(defaults);
+            setEditing(true);
+            if (holder[0] != null) holder[0].dismiss();
+        });
+        LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        resetLp.leftMargin = Ui.dp(this, 8);
+        footer.addView(reset, resetLp);
+        body.addView(footer);
+
+        holder[0] = SheetDialog.show(this, "重置悬浮布局", body);
     }
 
     private void dismissSheet() {
@@ -813,7 +902,6 @@ public final class FloatingActivity extends android.app.Activity
             openSheet.dismiss();
         }
         openSheet = null;
-        keyboardSwitch = null;
     }
 
     @Override
@@ -834,6 +922,7 @@ public final class FloatingActivity extends android.app.Activity
     @Override
     protected void onStop() {
         manager.removeListener(this);
+        releaseHeldControl();
         dismissSheet();
         super.onStop();
     }
@@ -845,6 +934,7 @@ public final class FloatingActivity extends android.app.Activity
 
     @Override
     protected void onDestroy() {
+        releaseHeldControl();
         if (controlEditor != null) {
             controlEditor.dismiss();
             controlEditor = null;

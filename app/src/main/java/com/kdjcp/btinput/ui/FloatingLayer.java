@@ -15,7 +15,7 @@ public final class FloatingLayer extends ViewGroup implements FloatingControlVie
     public interface Host {
         void onFloatingAction(FloatingControl control);
         void onFloatingTapWhileEditing(FloatingControl control);
-        void onFloatingEditRequested(FloatingControl control);
+        void onFloatingLongPress(FloatingControl control, boolean down);
         void onFloatingMoved(FloatingControl control);
     }
 
@@ -144,8 +144,8 @@ public final class FloatingLayer extends ViewGroup implements FloatingControlVie
     }
 
     @Override
-    public void onEditRequested(FloatingControl control) {
-        host.onFloatingEditRequested(control);
+    public void onLongPress(FloatingControl control, boolean down) {
+        host.onFloatingLongPress(control, down);
     }
 
     @Override

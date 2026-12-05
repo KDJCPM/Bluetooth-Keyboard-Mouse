@@ -1,7 +1,6 @@
 package com.kdjcp.btinput;
 
 import android.Manifest;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -954,21 +953,18 @@ public final class MainActivity extends android.app.Activity implements HidManag
         body.addView(Ui.spacer(this, 18));
         TextView disconnect = Ui.button(this, "断开并退出", false);
         disconnect.setTextColor(Ui.DANGER);
-        disconnect.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("断开并退出？")
-                .setMessage("主机将立即失去键盘/鼠标输入，应用会注销 HID 设备。")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("退出", (dialog, which) -> {
-                    manager.shutdown();
-                    finish();
-                })
-                .show());
+        disconnect.setOnClickListener(v -> {
+            if (openSheet != null) {
+                openSheet.dismiss();
+            }
+            buildExitSheet();
+        });
         body.addView(disconnect, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         body.addView(Ui.spacer(this, 12));
-        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.2.0 · GitHub Actions 构建",
+        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.3.0 · GitHub Actions 构建",
                 10.5f, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         body.addView(version);
@@ -979,6 +975,38 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 openSheet = null;
             }
         });
+    }
+
+    private Dialog buildExitSheet() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout body = Ui.column(this);
+        TextView message = Ui.text(this,
+                "主机将立即失去键盘/鼠标输入，应用会注销 HID 设备。",
+                12, Ui.TEXT_DIM, false);
+        message.setLineSpacing(Ui.dpf(this, 3), 1f);
+        body.addView(message);
+        body.addView(Ui.spacer(this, 18));
+        LinearLayout footer = Ui.row(this);
+        TextView cancel = Ui.button(this, "取消", false);
+        cancel.setOnClickListener(v -> {
+            if (holder[0] != null) holder[0].dismiss();
+        });
+        footer.addView(cancel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView exit = Ui.button(this, "退出", true);
+        exit.setOnClickListener(v -> {
+            if (holder[0] != null) holder[0].dismiss();
+            manager.shutdown();
+            finish();
+        });
+        LinearLayout.LayoutParams exitLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        exitLp.leftMargin = Ui.dp(this, 8);
+        footer.addView(exit, exitLp);
+        body.addView(footer);
+
+        holder[0] = SheetDialog.show(this, "断开并退出？", body);
+        return holder[0];
     }
 
     private void showHelp() {
@@ -999,8 +1027,9 @@ public final class MainActivity extends android.app.Activity implements HidManag
                         + "· 触摸板下方有左键/中键/右键；中键上滑动进入滚动，滑出按钮也不会中断。\n\n"
                         + "悬浮模式\n"
                         + "· 触控板铺满全屏，浮动控件始终在触摸板上层。\n"
-                        + "· 长按控件进入编辑并拖动；“⚙ 设置”默认存在且可移动。\n"
-                        + "· 编辑布局时单击控件打开菜单：可命名、更改键值或删除。\n"
+                        + "· 长按控件 = 持续按住该按键；“⚙ 设置”和“⌨ 键盘”控件固定不可删。\n"
+                        + "· 在设置里打开“编辑浮动控件”后可拖动；单击控件可命名、改键或删除。\n"
+                        + "· “键盘”控件调用系统输入法；“设置”控件直接打开设置面板。\n"
                         + "· 添加控件会先创建一个未绑定键值的空白控件；更改键值时可选单键或组合键。\n"
                         + "· 单键/组合键页使用全屏键盘，键盘右侧有“鼠标”区；组合键页上方 15% 显示可删除的按键卡片。\n\n"
                         + "键盘修饰键\n"
@@ -1031,7 +1060,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
         LinearLayout body = Ui.column(this);
         TextView text = Ui.text(this,
-                "蓝牙键盘鼠标 v1.2.0\n\n"
+                "蓝牙键盘鼠标 v1.3.0\n\n"
                         + "使用 Android BluetoothHidDevice 注册标准 HID 设备，"
                         + "同时提供键盘（Report ID 1，6KRO）和相对鼠标（Report ID 2，5 键 + 滚轮）。\n\n"
                         + "主机端无需安装任何客户端，只需系统蓝牙配对。\n\n"
