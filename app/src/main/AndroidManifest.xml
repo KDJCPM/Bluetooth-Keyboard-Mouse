@@ -23,6 +23,13 @@
         android:theme="@style/AppTheme">
 
         <activity
+            android:name=".KeyCaptureActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustNothing" />
+
+        <activity
             android:name=".FloatingActivity"
             android:exported="false"
             android:launchMode="singleTop"

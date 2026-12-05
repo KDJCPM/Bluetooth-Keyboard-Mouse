@@ -21,8 +21,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Compact five-row HID keyboard. Modifier keys are sticky: one tap arms them
- * for a single chord, a second tap locks them, a third releases them.
+ * Compact six-row HID keyboard (function row + five main rows). Modifier keys
+ * are sticky: one tap arms them for a single chord, a second tap locks them,
+ * a third releases them. In capture mode key presses are reported to a
+ * listener instead of being sent to the host.
  */
 public final class HidKeyboardView extends View {
 
@@ -45,9 +47,14 @@ public final class HidKeyboardView extends View {
         final RectF bounds = new RectF();
     }
 
+    public interface CaptureListener {
+        void onKeyCaptured(int usage, boolean needsShift);
+    }
+
     private static final class Row {
         final List<Key> keys = new ArrayList<>();
         float totalWeight;
+        float heightFactor = 1f;
     }
 
     private final HidInput input;
@@ -74,6 +81,8 @@ public final class HidKeyboardView extends View {
 
     private Key repeatKey;
     private Runnable repeatRunnable;
+    private boolean captureMode;
+    private CaptureListener captureListener;
 
     public HidKeyboardView(Context context, HidInput input) {
         super(context);
@@ -92,6 +101,7 @@ public final class HidKeyboardView extends View {
 
     private void buildRows() {
         rows.clear();
+        addFunctionRow();
         if (!symbolLayer) {
             addRow(new Key[]{key("1", '1', 1f),
                     key("2", '2', 1f), key("3", '3', 1f), key("4", '4', 1f),
@@ -197,13 +207,33 @@ public final class HidKeyboardView extends View {
         return k;
     }
 
+    private void addFunctionRow() {
+        Key[] keys = new Key[13];
+        keys[0] = action("Esc", HidKeys.ESC, 1f, KIND_KEY, false);
+        for (int i = 0; i < 12; i++) {
+            keys[i + 1] = action("F" + (i + 1), 0x3A + i, 1f,
+                    KIND_KEY, false);
+        }
+        addRow(keys, 0.68f);
+    }
+
     private void addRow(Key[] keys) {
+        addRow(keys, 1f);
+    }
+
+    private void addRow(Key[] keys, float heightFactor) {
         Row row = new Row();
+        row.heightFactor = heightFactor;
         for (Key key : keys) {
             row.keys.add(key);
             row.totalWeight += key.weight;
         }
         rows.add(row);
+    }
+
+    public void setCaptureMode(boolean capture, CaptureListener listener) {
+        captureMode = capture;
+        captureListener = listener;
     }
 
     private boolean isSymbolLayer() {
@@ -233,30 +263,35 @@ public final class HidKeyboardView extends View {
     }
 
     private void layoutKeys(int width, int height) {
+        if (rows.isEmpty()) {
+            return;
+        }
         int padding = Ui.dp(getContext(), 6);
         float gap = Ui.dpf(getContext(), 4);
         float contentHeight = height - padding * 2f;
-        float rowHeight = (contentHeight - gap * 4f) / 5f;
-        rowHeight = Math.min(rowHeight, Ui.dpf(getContext(), 66));
-        rowHeight = Math.max(rowHeight, Ui.dpf(getContext(), 22));
-        float totalHeight = rowHeight * 5f + gap * 4f;
-        float top = (height - totalHeight) / 2f;
+        float gapTotal = gap * Math.max(0, rows.size() - 1);
+        float sumFactors = 0f;
+        for (Row row : rows) {
+            sumFactors += row.heightFactor;
+        }
+        float unit = (contentHeight - gapTotal) / Math.max(0.01f, sumFactors);
+        unit = Math.max(1f, Math.min(unit, Ui.dpf(getContext(), 66)));
+        float totalHeight = unit * sumFactors + gapTotal;
+        float top = Math.max(0, (height - totalHeight) / 2f);
         float widthAvailable = width - padding * 2f;
-        for (int r = 0; r < rows.size(); r++) {
-            Row row = rows.get(r);
+        float y = top;
+        for (Row row : rows) {
             int count = row.keys.size();
             float gaps = gap * Math.max(0, count - 1);
-            float usable = widthAvailable - gaps;
-            if (usable < 1) {
-                usable = 1;
-            }
+            float usable = Math.max(1f, widthAvailable - gaps);
             float x = padding;
-            float y = top + r * (rowHeight + gap);
+            float rowHeight = unit * row.heightFactor;
             for (Key key : row.keys) {
                 float keyWidth = usable * (key.weight / row.totalWeight);
                 key.bounds.set(x, y, x + keyWidth, y + rowHeight);
                 x += keyWidth + gap;
             }
+            y += rowHeight + gap;
         }
     }
 
@@ -283,16 +318,16 @@ public final class HidKeyboardView extends View {
     private boolean active(Key key) {
         switch (key.kind) {
             case KIND_SHIFT:
-                return shiftActive;
+                return key.down || shiftActive;
             case KIND_CAPS:
-                return capsLocked;
+                return key.down || capsLocked;
             case KIND_LAYER:
                 return symbolLayer;
             case KIND_MOD:
-                if (key.usage == HidKeys.MOD_LEFT_CTRL) return ctrlActive;
-                if (key.usage == HidKeys.MOD_LEFT_ALT) return altActive;
-                if (key.usage == HidKeys.MOD_LEFT_GUI) return winActive;
-                return false;
+                if (key.usage == HidKeys.MOD_LEFT_CTRL) return key.down || ctrlActive;
+                if (key.usage == HidKeys.MOD_LEFT_ALT) return key.down || altActive;
+                if (key.usage == HidKeys.MOD_LEFT_GUI) return key.down || winActive;
+                return key.down;
             default:
                 return key.down;
         }
@@ -331,7 +366,8 @@ public final class HidKeyboardView extends View {
                     || key.usage == HidKeys.ENTER || key.usage == HidKeys.TAB
                     || key.usage == HidKeys.SPACE || key.usage == HidKeys.LEFT
                     || key.usage == HidKeys.RIGHT || key.usage == HidKeys.UP
-                    || key.usage == HidKeys.DOWN;
+                    || key.usage == HidKeys.DOWN
+                    || (key.usage >= 0x3A && key.usage <= 0x45);
             fill = function ? 0xFF17233A : 0xFF1E2B46;
             border = 0xFF2C3C5D;
             labelColor = function ? 0xFFB7C6E2 : Ui.TEXT;
@@ -466,6 +502,14 @@ public final class HidKeyboardView extends View {
             return;
         }
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (captureMode) {
+            if (key.kind == KIND_LAYER) {
+                switchLayer();
+            } else {
+                captureKey(key);
+            }
+            return;
+        }
         switch (key.kind) {
             case KIND_SHIFT:
                 toggleShift();
@@ -478,12 +522,7 @@ public final class HidKeyboardView extends View {
                 invalidate();
                 return;
             case KIND_LAYER:
-                releaseAllPointers();
-                symbolLayer = !symbolLayer;
-                buildRows();
-                layoutKeys(getWidth(), getHeight());
-                requestLayout();
-                invalidate();
+                switchLayer();
                 return;
             case KIND_LANG:
                 input.chord(HidKeys.MOD_LEFT_CTRL, HidKeys.SPACE);
@@ -508,11 +547,60 @@ public final class HidKeyboardView extends View {
         }
     }
 
+    private void switchLayer() {
+        releaseAllPointers();
+        symbolLayer = !symbolLayer;
+        buildRows();
+        layoutKeys(getWidth(), getHeight());
+        requestLayout();
+        invalidate();
+    }
+
+    private void captureKey(Key key) {
+        int usage;
+        boolean needsShift = false;
+        switch (key.kind) {
+            case KIND_SHIFT:
+                usage = HidKeys.MOD_LEFT_SHIFT;
+                break;
+            case KIND_CAPS:
+                usage = HidKeys.CAPS_LOCK;
+                break;
+            case KIND_MOD:
+                usage = key.usage;
+                break;
+            case KIND_KEY:
+                usage = key.usage;
+                needsShift = key.needsShift;
+                break;
+            case KIND_LANG:
+            default:
+                return;
+        }
+        if (usage <= 0) {
+            return;
+        }
+        key.down = true;
+        invalidate();
+        if (captureListener != null) {
+            captureListener.onKeyCaptured(usage, needsShift);
+        }
+        final Key pressed = key;
+        handler.postDelayed(() -> {
+            pressed.down = false;
+            invalidate();
+        }, 120);
+    }
+
     private void releaseKey(Key key) {
         if (!key.down) {
             return;
         }
         key.down = false;
+        if (captureMode) {
+            invalidate();
+            return;
+        }
         switch (key.kind) {
             case KIND_KEY:
                 if (key.usage > 0) {

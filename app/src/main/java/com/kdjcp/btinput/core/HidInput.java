@@ -72,6 +72,28 @@ public final class HidInput {
         keyUp(usage);
     }
 
+    /** Press all keys in order, then release them in reverse order. */
+    public synchronized void combo(int[] usages) {
+        if (usages == null || usages.length == 0) {
+            return;
+        }
+        int pressed = 0;
+        try {
+            for (int usage : usages) {
+                if (usage > 0) {
+                    keyDown(usage);
+                    pressed++;
+                }
+            }
+        } finally {
+            for (int i = usages.length - 1; i >= 0; i--) {
+                if (usages[i] > 0) {
+                    keyUp(usages[i]);
+                }
+            }
+        }
+    }
+
     public synchronized boolean isModifierDown(int usage) {
         return HidKeys.isModifier(usage)
                 && (modifiers & HidKeys.modifierBit(usage)) != 0;

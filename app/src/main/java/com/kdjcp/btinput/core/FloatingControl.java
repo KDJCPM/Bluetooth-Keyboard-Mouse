@@ -1,5 +1,6 @@
 package com.kdjcp.btinput.core;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -23,6 +24,8 @@ public final class FloatingControl {
     public String type = TYPE_SETTINGS;
     public String label = "设置";
     public int usage;
+    /** Multi-key binding. When empty, {@link #usage} is the binding. */
+    public final List<Integer> combo = new ArrayList<>();
     /** Normalized top-left position inside the movable area, 0..1. */
     public float x = 0.5f;
     public float y = 0.5f;
@@ -46,12 +49,71 @@ public final class FloatingControl {
         return TYPE_SETTINGS.equals(type);
     }
 
+    public boolean isKeyControl() {
+        return TYPE_KEY.equals(type);
+    }
+
+    public List<Integer> binding() {
+        if (!combo.isEmpty()) {
+            return combo;
+        }
+        if (usage > 0) {
+            List<Integer> single = new ArrayList<>();
+            single.add(usage);
+            return single;
+        }
+        return new ArrayList<>();
+    }
+
+    public boolean hasBinding() {
+        return !binding().isEmpty();
+    }
+
+    public void setBinding(List<Integer> usages) {
+        combo.clear();
+        if (usages != null) {
+            for (Integer value : usages) {
+                if (value != null && value > 0 && !combo.contains(value)) {
+                    combo.add(value);
+                }
+            }
+        }
+        usage = combo.isEmpty() ? 0 : combo.get(0);
+    }
+
+    public String bindingLabel() {
+        List<Integer> keys = binding();
+        if (keys.isEmpty()) {
+            return "未绑定";
+        }
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < keys.size(); i++) {
+            if (i > 0) {
+                builder.append(" + ");
+            }
+            builder.append(HidKeys.labelForUsage(keys.get(i)));
+        }
+        return builder.toString();
+    }
+
+    public static FloatingControl blank(float x, float y) {
+        FloatingControl control = new FloatingControl(TYPE_KEY, "新控件",
+                76, 44, x, y);
+        control.usage = 0;
+        return control;
+    }
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("id", id);
         o.put("type", type);
         o.put("label", label);
         o.put("usage", usage);
+        JSONArray keys = new JSONArray();
+        for (Integer key : binding()) {
+            keys.put(key);
+        }
+        o.put("combo", keys);
         o.put("x", x);
         o.put("y", y);
         o.put("w", widthDp);
@@ -68,6 +130,15 @@ public final class FloatingControl {
         c.type = o.optString("type", TYPE_KEY);
         c.label = o.optString("label", "键");
         c.usage = o.optInt("usage", 0);
+        JSONArray keys = o.optJSONArray("combo");
+        if (keys != null) {
+            for (int i = 0; i < keys.length(); i++) {
+                int value = keys.optInt(i, 0);
+                if (value > 0 && !c.combo.contains(value)) {
+                    c.combo.add(value);
+                }
+            }
+        }
         c.x = (float) o.optDouble("x", 0.5);
         c.y = (float) o.optDouble("y", 0.5);
         c.widthDp = Math.max(36, o.optInt("w", 72));

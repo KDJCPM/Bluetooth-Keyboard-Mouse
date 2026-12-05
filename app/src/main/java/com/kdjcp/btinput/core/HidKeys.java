@@ -106,6 +106,16 @@ public final class HidKeys {
     }
 
     public static String labelForUsage(int usage) {
+        if (usage <= 0) {
+            return "未绑定";
+        }
+        if (usage >= 0x04 && usage <= 0x1D) {
+            return String.valueOf((char) ('A' + usage - 0x04));
+        }
+        if (usage >= 0x1E && usage <= 0x27) {
+            return usage == 0x27 ? "0"
+                    : String.valueOf((char) ('1' + usage - 0x1E));
+        }
         switch (usage) {
             case ENTER: return "Enter";
             case ESC: return "Esc";
@@ -126,11 +136,40 @@ public final class HidKeys {
             case MOD_LEFT_ALT: return "Alt";
             case MOD_LEFT_SHIFT: return "Shift";
             case MOD_LEFT_GUI: return "Win";
+            case 0x2D: return "-";
+            case 0x2E: return "=";
+            case 0x2F: return "[";
+            case 0x30: return "]";
+            case 0x31: return "\\";
+            case 0x33: return ";";
+            case 0x34: return "'";
+            case 0x35: return "`";
+            case 0x36: return ",";
+            case 0x37: return ".";
+            case 0x38: return "/";
+            case 0xE4: return "右Ctrl";
+            case 0xE5: return "右Shift";
+            case 0xE6: return "右Alt";
+            case 0xE7: return "右Win";
             default:
                 if (usage >= 0x3A && usage <= 0x45) {
                     return "F" + (usage - 0x39);
                 }
                 return "键";
         }
+    }
+
+    public static String comboLabel(String separator, int... usages) {
+        if (usages == null || usages.length == 0) {
+            return "未绑定";
+        }
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < usages.length; i++) {
+            if (i > 0) {
+                builder.append(separator);
+            }
+            builder.append(labelForUsage(usages[i]));
+        }
+        return builder.toString();
     }
 }

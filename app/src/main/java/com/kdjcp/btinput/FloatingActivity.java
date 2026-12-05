@@ -2,8 +2,10 @@ package com.kdjcp.btinput;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -11,6 +13,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -28,6 +31,7 @@ import com.kdjcp.btinput.ui.SheetDialog;
 import com.kdjcp.btinput.ui.TouchpadView;
 import com.kdjcp.btinput.ui.Ui;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -49,6 +53,24 @@ public final class FloatingActivity extends android.app.Activity
     private boolean editing;
     private Dialog openSheet;
     private Switch keyboardSwitch;
+    private AlertDialog controlEditor;
+    private ControlEditState pendingEdit;
+
+    private static final int REQ_CAPTURE_SINGLE = 601;
+    private static final int REQ_CAPTURE_COMBO = 602;
+
+    private static final class ControlEditState {
+        final FloatingControl control;
+        String name;
+        final List<Integer> combo = new ArrayList<>();
+        boolean delete;
+
+        ControlEditState(FloatingControl control) {
+            this.control = control;
+            this.name = control.label;
+            this.combo.addAll(control.binding());
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -185,10 +207,7 @@ public final class FloatingActivity extends android.app.Activity
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView add = Ui.smallButton(this, "添加", false);
-        add.setOnClickListener(v -> {
-            dismissSheet();
-            showAddControlDialog();
-        });
+        add.setOnClickListener(v -> addBlankControl());
         bar.addView(add, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -306,11 +325,24 @@ public final class FloatingActivity extends android.app.Activity
             case FloatingControl.TYPE_SCROLL_DOWN:
                 input.scroll(-3);
                 break;
-            case FloatingControl.TYPE_KEY:
-                if (control.usage > 0) {
-                    input.tap(control.usage);
+            case FloatingControl.TYPE_KEY: {
+                List<Integer> binding = control.binding();
+                if (binding.isEmpty()) {
+                    setEditing(true);
+                    showControlEditor(control);
+                    break;
+                }
+                int[] usages = new int[binding.size()];
+                for (int i = 0; i < binding.size(); i++) {
+                    usages[i] = binding.get(i);
+                }
+                if (usages.length == 1) {
+                    input.tap(usages[0]);
+                } else {
+                    input.combo(usages);
                 }
                 break;
+            }
             default:
                 break;
         }
@@ -320,17 +352,9 @@ public final class FloatingActivity extends android.app.Activity
     public void onFloatingTapWhileEditing(FloatingControl control) {
         if (control.isSettings()) {
             showSettings();
-            return;
+        } else {
+            showControlEditor(control);
         }
-        new AlertDialog.Builder(this)
-                .setTitle("删除控件")
-                .setMessage("从悬浮布局中移除“" + control.label + "”？")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("删除", (dialog, which) -> {
-                    floatingLayer.removeControl(control);
-                    prefs.saveFloatingControls(floatingLayer.getControls());
-                })
-                .show();
     }
 
     @Override
@@ -396,7 +420,7 @@ public final class FloatingActivity extends android.app.Activity
         TextView add = Ui.button(this, "添加控件", false);
         add.setOnClickListener(v -> {
             dismissSheet();
-            showAddControlDialog();
+            addBlankControl();
         });
         buttons.addView(add, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -472,67 +496,229 @@ public final class FloatingActivity extends android.app.Activity
         });
     }
 
-    private void showAddControlDialog() {
-        final String[] labels = new String[]{
-                "Enter", "Esc", "Tab", "空格", "退格", "Delete",
-                "← 左方向键", "→ 右方向键", "↑ 上方向键", "↓ 下方向键",
-                "F5", "鼠标左键", "鼠标右键", "鼠标中键", "向上滚动", "向下滚动"
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("添加浮动控件")
-                .setItems(labels, (dialog, which) -> {
-                    FloatingControl c;
-                    int xOffset = (floatingLayer.getControls().size() % 5) * 14;
-                    float x = 0.42f;
-                    float y = 0.42f;
-                    switch (which) {
-                        case 0: c = keyControl("Enter", HidKeys.ENTER); break;
-                        case 1: c = keyControl("Esc", HidKeys.ESC); break;
-                        case 2: c = keyControl("Tab", HidKeys.TAB); break;
-                        case 3: c = keyControl("空格", HidKeys.SPACE); break;
-                        case 4: c = keyControl("退格", HidKeys.BACKSPACE); break;
-                        case 5: c = keyControl("Delete", HidKeys.DELETE); break;
-                        case 6: c = keyControl("←", HidKeys.LEFT); break;
-                        case 7: c = keyControl("→", HidKeys.RIGHT); break;
-                        case 8: c = keyControl("↑", HidKeys.UP); break;
-                        case 9: c = keyControl("↓", HidKeys.DOWN); break;
-                        case 10: c = keyControl("F5", 0x3E); break;
-                        case 11:
-                            c = new FloatingControl(FloatingControl.TYPE_LEFT,
-                                    "左键", 58, 42, 0, 0);
-                            break;
-                        case 12:
-                            c = new FloatingControl(FloatingControl.TYPE_RIGHT,
-                                    "右键", 58, 42, 0, 0);
-                            break;
-                        case 13:
-                            c = new FloatingControl(FloatingControl.TYPE_MIDDLE,
-                                    "中键", 58, 42, 0, 0);
-                            break;
-                        case 14:
-                            c = new FloatingControl(FloatingControl.TYPE_SCROLL_UP,
-                                    "滚↑", 58, 42, 0, 0);
-                            break;
-                        default:
-                            c = new FloatingControl(FloatingControl.TYPE_SCROLL_DOWN,
-                                    "滚↓", 58, 42, 0, 0);
-                            break;
-                    }
-                    c.x = Math.min(0.82f, x + xOffset / 1000f);
-                    c.y = Math.min(0.82f, y + xOffset / 1000f);
-                    floatingLayer.addControl(c);
-                    prefs.saveFloatingControls(floatingLayer.getControls());
-                    setEditing(true);
-                })
-                .setNegativeButton("取消", null)
-                .show();
+    private void addBlankControl() {
+        int count = floatingLayer.getControls().size();
+        float offset = (count % 6) * 0.014f;
+        FloatingControl control = FloatingControl.blank(
+                Math.min(0.80f, 0.42f + offset),
+                Math.min(0.80f, 0.42f + offset));
+        floatingLayer.addControl(control);
+        prefs.saveFloatingControls(floatingLayer.getControls());
+        setEditing(true);
+        showControlEditor(control);
     }
 
-    private FloatingControl keyControl(String label, int usage) {
-        FloatingControl c = new FloatingControl(FloatingControl.TYPE_KEY,
-                label, 62, 42, 0, 0);
-        c.usage = usage;
-        return c;
+    private void showControlEditor(FloatingControl control) {
+        if (control == null || control.isSettings()) {
+            return;
+        }
+        if (controlEditor != null && controlEditor.isShowing()) {
+            controlEditor.dismiss();
+        }
+        if (pendingEdit == null || pendingEdit.control != control) {
+            pendingEdit = new ControlEditState(control);
+        }
+        final ControlEditState state = pendingEdit;
+
+        LinearLayout body = Ui.column(this);
+        body.setPadding(0, Ui.dp(this, 2), 0, 0);
+
+        body.addView(Ui.text(this, "命名", 12, Ui.MUTED, true));
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setInputType(InputType.TYPE_CLASS_TEXT);
+        name.setText(state.name);
+        name.setHint("控件显示的名称");
+        name.setTextSize(14);
+        name.setTextColor(Ui.TEXT);
+        name.setHintTextColor(Ui.MUTED);
+        name.setBackground(Ui.roundedStroke(this, Ui.SURFACE_2,
+                Ui.BORDER, 1, 10));
+        name.setPadding(Ui.dp(this, 12), Ui.dp(this, 9),
+                Ui.dp(this, 12), Ui.dp(this, 9));
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        nameLp.topMargin = Ui.dp(this, 6);
+        body.addView(name, nameLp);
+
+        body.addView(Ui.spacer(this, 14));
+        LinearLayout bindingRow = Ui.row(this);
+        bindingRow.setBackground(Ui.roundedStroke(this, Ui.SURFACE_2,
+                Ui.BORDER, 1, 12));
+        bindingRow.setPadding(Ui.dp(this, 12), Ui.dp(this, 10),
+                Ui.dp(this, 12), Ui.dp(this, 10));
+        LinearLayout bindingText = Ui.column(this);
+        bindingText.addView(Ui.text(this, "当前键值", 11, Ui.MUTED, true));
+        TextView bindingValue = Ui.text(this,
+                state.combo.isEmpty() ? "未绑定"
+                        : HidKeys.comboLabel(" + ", toArray(state.combo)),
+                13, state.combo.isEmpty() ? Ui.MUTED : Ui.TEXT, true);
+        bindingValue.setPadding(0, Ui.dp(this, 4), 0, 0);
+        bindingText.addView(bindingValue);
+        bindingRow.addView(bindingText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        if (control.isKeyControl()) {
+            TextView change = Ui.smallButton(this, "更改键值", true);
+            change.setOnClickListener(v -> {
+                state.name = name.getText().toString().trim();
+                if (controlEditor != null) {
+                    controlEditor.dismiss();
+                }
+                showBindingTypeDialog();
+            });
+            bindingRow.addView(change);
+        }
+        body.addView(bindingRow);
+
+        if (!control.isKeyControl()) {
+            TextView note = Ui.text(this,
+                    "此控件是鼠标/系统控件，只能改名或删除，不能绑定键盘按键。",
+                    10.5f, Ui.MUTED, false);
+            note.setPadding(0, Ui.dp(this, 8), 0, 0);
+            body.addView(note);
+        }
+
+        body.addView(Ui.spacer(this, 14));
+        TextView delete = Ui.text(this,
+                state.delete ? "已标记删除 · 点击撤销" : "删除此控件",
+                12, state.delete ? Ui.DANGER : Ui.DANGER, true);
+        delete.setGravity(Gravity.CENTER);
+        delete.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
+                state.delete ? 0x22FF6B81 : Ui.SURFACE_2,
+                state.delete ? Ui.DANGER : Ui.BORDER, 1, 10), 0x33FFFFFF));
+        TextView deleteHint = Ui.text(this,
+                state.delete ? "点“确定”后永久删除；点“关闭”不生效" : "",
+                10.5f, Ui.DANGER, false);
+        deleteHint.setGravity(Gravity.CENTER);
+        deleteHint.setPadding(0, Ui.dp(this, 6), 0, 0);
+        deleteHint.setVisibility(state.delete ? View.VISIBLE : View.GONE);
+        delete.setOnClickListener(v -> {
+            state.delete = !state.delete;
+            if (state.delete) {
+                delete.setText("已标记删除 · 点击撤销");
+                delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
+                        0x22FF6B81, Ui.DANGER, 1, 10), 0x33FFFFFF));
+                deleteHint.setVisibility(View.VISIBLE);
+            } else {
+                delete.setText("删除此控件");
+                delete.setBackground(Ui.ripple(Ui.roundedStroke(this,
+                        Ui.SURFACE_2, Ui.BORDER, 1, 10), 0x33FFFFFF));
+                deleteHint.setVisibility(View.GONE);
+            }
+        });
+        body.addView(delete);
+        body.addView(deleteHint);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("编辑控件")
+                .setView(body)
+                .setNegativeButton("关闭", null)
+                .setPositiveButton("确定", null)
+                .create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Ui.TEXT_DIM);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Ui.PRIMARY);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                    .setOnClickListener(v -> {
+                        pendingEdit = null;
+                        dialog.dismiss();
+                    });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                    .setOnClickListener(v -> {
+                        String newName = name.getText().toString().trim();
+                        state.name = newName;
+                        if (state.delete) {
+                            floatingLayer.removeControl(control);
+                        } else {
+                            control.setBinding(state.combo);
+                            if (newName.isEmpty()) {
+                                control.label = control.bindingLabel().equals("未绑定")
+                                        ? "新控件" : control.bindingLabel();
+                            } else {
+                                control.label = newName;
+                            }
+                        }
+                        prefs.saveFloatingControls(floatingLayer.getControls());
+                        pendingEdit = null;
+                        dialog.dismiss();
+                    });
+        });
+        dialog.setOnCancelListener(d -> pendingEdit = null);
+        dialog.setOnDismissListener(d -> {
+            if (controlEditor == d) {
+                controlEditor = null;
+            }
+        });
+        controlEditor = dialog;
+        dialog.show();
+    }
+
+    private void showBindingTypeDialog() {
+        if (pendingEdit == null) {
+            return;
+        }
+        final ControlEditState state = pendingEdit;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("更改键值")
+                .setItems(new String[]{"单键", "组合键"}, (d, which) -> {
+                    if (which == 0) {
+                        Intent intent = new Intent(this, KeyCaptureActivity.class);
+                        intent.putExtra(KeyCaptureActivity.EXTRA_MODE,
+                                KeyCaptureActivity.MODE_SINGLE);
+                        startActivityForResult(intent, REQ_CAPTURE_SINGLE);
+                    } else {
+                        Intent intent = new Intent(this, KeyCaptureActivity.class);
+                        intent.putExtra(KeyCaptureActivity.EXTRA_MODE,
+                                KeyCaptureActivity.MODE_COMBO);
+                        intent.putExtra(KeyCaptureActivity.EXTRA_COMBO,
+                                toArray(state.combo));
+                        startActivityForResult(intent, REQ_CAPTURE_COMBO);
+                    }
+                })
+                .setPositiveButton("返回", (d, w) -> showControlEditor(state.control))
+                .create();
+        dialog.setOnCancelListener(d -> showControlEditor(state.control));
+        dialog.show();
+    }
+
+    private static int[] toArray(List<Integer> values) {
+        int[] array = new int[values.size()];
+        for (int i = 0; i < values.size(); i++) {
+            array[i] = values.get(i);
+        }
+        return array;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_CAPTURE_SINGLE && requestCode != REQ_CAPTURE_COMBO) {
+            return;
+        }
+        if (pendingEdit != null) {
+            if (resultCode == RESULT_OK && data != null) {
+                int[] captured = data.getIntArrayExtra(KeyCaptureActivity.RESULT_COMBO);
+                if (captured != null && captured.length > 0) {
+                    pendingEdit.combo.clear();
+                    for (int usage : captured) {
+                        if (usage > 0 && !pendingEdit.combo.contains(usage)) {
+                            pendingEdit.combo.add(usage);
+                        }
+                    }
+                    if (pendingEdit.name == null
+                            || pendingEdit.name.trim().isEmpty()
+                            || pendingEdit.name.equals("新控件")) {
+                        pendingEdit.name = HidKeys.comboLabel(" + ",
+                                toArray(pendingEdit.combo));
+                    }
+                }
+            }
+            showControlEditor(pendingEdit.control);
+        }
     }
 
     private void confirmReset() {
