@@ -70,12 +70,12 @@ public final class FloatingControl {
     }
 
     public void setBinding(List<Integer> usages) {
+        List<Integer> copy = usages == null
+                ? new ArrayList<>() : new ArrayList<>(usages);
         combo.clear();
-        if (usages != null) {
-            for (Integer value : usages) {
-                if (value != null && value > 0 && !combo.contains(value)) {
-                    combo.add(value);
-                }
+        for (Integer value : copy) {
+            if (value != null && value > 0 && !combo.contains(value)) {
+                combo.add(value);
             }
         }
         usage = combo.isEmpty() ? 0 : combo.get(0);
