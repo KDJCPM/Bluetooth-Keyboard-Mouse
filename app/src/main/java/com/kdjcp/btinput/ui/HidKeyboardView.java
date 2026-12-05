@@ -481,6 +481,7 @@ public final class HidKeyboardView extends View {
                 releaseAllPointers();
                 symbolLayer = !symbolLayer;
                 buildRows();
+                layoutKeys(getWidth(), getHeight());
                 requestLayout();
                 invalidate();
                 return;
