@@ -52,7 +52,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
 
     private HidKeyboardView keyboard;
     private TouchpadView touchpad;
-    private LinearLayout touchpadPane;
+    private FrameLayout touchpadPane;
     private SplitPaneLayout split;
 
     private TextView statusTitle;
@@ -135,13 +135,17 @@ public final class MainActivity extends android.app.Activity implements HidManag
         keyboard.setFixedAspect(true);
         touchpad = new TouchpadView(this, input, prefs);
         touchpad.setFullscreen(false);
-        touchpadPane = Ui.column(this);
-        touchpadPane.addView(touchpad, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        touchpadPane = new FrameLayout(this);
+        touchpadPane.addView(touchpad, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
         MouseButtonBar mouseBar = new MouseButtonBar(this, input);
-        LinearLayout.LayoutParams mouseBarLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58));
-        mouseBarLp.topMargin = Ui.dp(this, 6);
+        FrameLayout.LayoutParams mouseBarLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58),
+                Gravity.BOTTOM);
+        mouseBarLp.leftMargin = Ui.dp(this, 8);
+        mouseBarLp.rightMargin = Ui.dp(this, 8);
+        mouseBarLp.bottomMargin = Ui.dp(this, 6);
         touchpadPane.addView(mouseBar, mouseBarLp);
         split = new SplitPaneLayout(this, keyboard, touchpadPane);
         LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(
