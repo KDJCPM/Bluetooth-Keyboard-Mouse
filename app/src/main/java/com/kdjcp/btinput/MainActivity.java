@@ -957,7 +957,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         body.addView(Ui.spacer(this, 12));
-        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.0.0 · GitHub Actions 构建",
+        TextView version = Ui.text(this, "蓝牙键盘鼠标 v1.1.0 · GitHub Actions 构建",
                 10.5f, Ui.MUTED, false);
         version.setGravity(Gravity.CENTER);
         body.addView(version);
@@ -1019,7 +1019,7 @@ public final class MainActivity extends android.app.Activity implements HidManag
         }
         LinearLayout body = Ui.column(this);
         TextView text = Ui.text(this,
-                "蓝牙键盘鼠标 v1.0.0\n\n"
+                "蓝牙键盘鼠标 v1.1.0\n\n"
                         + "使用 Android BluetoothHidDevice 注册标准 HID 设备，"
                         + "同时提供键盘（Report ID 1，6KRO）和相对鼠标（Report ID 2，5 键 + 滚轮）。\n\n"
                         + "主机端无需安装任何客户端，只需系统蓝牙配对。\n\n"

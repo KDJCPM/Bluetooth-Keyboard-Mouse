@@ -662,6 +662,7 @@ public final class FloatingActivity extends android.app.Activity
                             }
                         }
                         prefs.saveFloatingControls(floatingLayer.getControls());
+                        floatingLayer.refreshControls();
                         pendingEdit = null;
                         dialog.dismiss();
                     });

@@ -72,22 +72,34 @@ public final class HidInput {
         keyUp(usage);
     }
 
-    /** Press all keys in order, then release them in reverse order. */
+    /**
+     * Press modifiers first, then the other keys, and release in reverse
+     * order. This makes an arbitrary key order in the combo editor behave
+     * like a normal chord (Ctrl + C, Shift + 1, ...).
+     */
     public synchronized void combo(int[] usages) {
         if (usages == null || usages.length == 0) {
             return;
         }
-        int pressed = 0;
         try {
             for (int usage : usages) {
-                if (usage > 0) {
+                if (HidKeys.isModifier(usage)) {
                     keyDown(usage);
-                    pressed++;
+                }
+            }
+            for (int usage : usages) {
+                if (usage > 0 && !HidKeys.isModifier(usage)) {
+                    keyDown(usage);
                 }
             }
         } finally {
             for (int i = usages.length - 1; i >= 0; i--) {
-                if (usages[i] > 0) {
+                if (usages[i] > 0 && !HidKeys.isModifier(usages[i])) {
+                    keyUp(usages[i]);
+                }
+            }
+            for (int i = usages.length - 1; i >= 0; i--) {
+                if (HidKeys.isModifier(usages[i])) {
                     keyUp(usages[i]);
                 }
             }

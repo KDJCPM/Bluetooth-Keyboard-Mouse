@@ -75,6 +75,15 @@ public final class FloatingLayer extends ViewGroup implements FloatingControlVie
         requestLayout();
     }
 
+    public void refreshControls() {
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child instanceof FloatingControlView) {
+                child.invalidate();
+            }
+        }
+    }
+
     public void setEditing(boolean editing) {
         this.editing = editing;
         for (int i = 0; i < getChildCount(); i++) {

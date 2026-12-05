@@ -129,11 +129,11 @@ public final class KeyCaptureActivity extends Activity {
         if (comboMode) {
             left = closeButton();
             bar.addView(left, new LinearLayout.LayoutParams(
-                    Ui.dp(this, 48), ViewGroup.LayoutParams.MATCH_PARENT));
+                    Ui.dp(this, 60), ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
             View spacer = new View(this);
             bar.addView(spacer, new LinearLayout.LayoutParams(
-                    Ui.dp(this, 48), 1));
+                    Ui.dp(this, 60), 1));
         }
 
         TextView title = Ui.text(this,
@@ -154,13 +154,13 @@ public final class KeyCaptureActivity extends Activity {
         } else {
             TextView close = closeButton();
             bar.addView(close, new LinearLayout.LayoutParams(
-                    Ui.dp(this, 48), ViewGroup.LayoutParams.MATCH_PARENT));
+                    Ui.dp(this, 60), ViewGroup.LayoutParams.MATCH_PARENT));
         }
         return bar;
     }
 
     private TextView closeButton() {
-        TextView close = Ui.text(this, "×", 24, Ui.TEXT_DIM, false);
+        TextView close = Ui.text(this, "关闭", 13, Ui.TEXT_DIM, true);
         close.setGravity(Gravity.CENTER);
         close.setContentDescription("关闭");
         close.setBackground(Ui.ripple(Ui.rounded(0x00000000, 20, this),
@@ -212,21 +212,20 @@ public final class KeyCaptureActivity extends Activity {
             finishWithCombo(result);
             return;
         }
-        if (needsShift && !combo.contains(HidKeys.MOD_LEFT_SHIFT)) {
-            if (combo.size() >= 6) {
-                Ui.toast(this, "最多绑定 6 个键");
-                return;
-            }
-            combo.add(HidKeys.MOD_LEFT_SHIFT);
-        }
         if (combo.contains(usage)) {
             Ui.toast(this, "该键已在组合中");
-            renderChips();
             return;
         }
-        if (combo.size() >= 6) {
+        int needed = 1;
+        if (needsShift && !combo.contains(HidKeys.MOD_LEFT_SHIFT)) {
+            needed++;
+        }
+        if (combo.size() + needed > 6) {
             Ui.toast(this, "最多绑定 6 个键");
             return;
+        }
+        if (needsShift && !combo.contains(HidKeys.MOD_LEFT_SHIFT)) {
+            combo.add(HidKeys.MOD_LEFT_SHIFT);
         }
         combo.add(usage);
         renderChips();

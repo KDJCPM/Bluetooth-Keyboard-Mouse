@@ -118,7 +118,7 @@ app/src/main/java/com/kdjcp/btinput/
 
 1. 安装 JDK 17 与 Android SDK 35
 2. 执行 `./gradlew assembleDebug`
-3. 上传 `Bluetooth-Keyboard-Mouse-v1.0.0-debug.apk` 构建产物
+3. 上传 `Bluetooth-Keyboard-Mouse-v1.1.0-debug.apk` 构建产物
 4. 更新滚动预发布 Release `latest-build`
 
 也可以在 Actions 页面手动运行 `workflow_dispatch`。本地构建不是必需的。
