@@ -12,6 +12,7 @@ public final class SplitPaneLayout extends ViewGroup {
     private final View keyboard;
     private final View touchpad;
     private String side = Prefs.SIDE_TOP;
+    private float keyboardScale = 1f;
     private final int gap;
 
     public SplitPaneLayout(Context context, View keyboard, View touchpad) {
@@ -23,8 +24,9 @@ public final class SplitPaneLayout extends ViewGroup {
         addView(touchpad);
     }
 
-    public void setConfiguration(String side) {
+    public void setConfiguration(String side, float keyboardScale) {
         this.side = side == null ? Prefs.SIDE_TOP : side;
+        this.keyboardScale = keyboardScale;
         requestLayout();
     }
 
@@ -64,7 +66,8 @@ public final class SplitPaneLayout extends ViewGroup {
                     MeasureSpec.makeMeasureSpec(availableH, MeasureSpec.EXACTLY));
         } else if (horizontal()) {
             int usable = Math.max(1, availableW - gap);
-            int kw = Math.max(1, Math.round(usable * 0.58f));
+            float wk = 0.58f * keyboardScale;
+            int kw = Math.max(1, Math.round(usable * wk / (wk + 0.42f)));
             int tw = Math.max(1, usable - kw);
             keyboard.measure(MeasureSpec.makeMeasureSpec(kw, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(availableH, MeasureSpec.EXACTLY));
@@ -72,7 +75,8 @@ public final class SplitPaneLayout extends ViewGroup {
                     MeasureSpec.makeMeasureSpec(availableH, MeasureSpec.EXACTLY));
         } else {
             int usable = Math.max(1, availableH - gap);
-            int kh = Math.max(1, Math.round(usable * 0.56f));
+            float wk = 0.56f * keyboardScale;
+            int kh = Math.max(1, Math.round(usable * wk / (wk + 0.44f)));
             int th = Math.max(1, usable - kh);
             keyboard.measure(MeasureSpec.makeMeasureSpec(availableW, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(kh, MeasureSpec.EXACTLY));
