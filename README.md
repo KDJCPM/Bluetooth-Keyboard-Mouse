@@ -107,6 +107,9 @@ app/src/main/java/com/kdjcp/btinput/
 │   └── Prefs.java             布局、比例、灵敏度、悬浮控件持久化
 └── ui/
     ├── HidKeyboardView.java   自绘六排键盘（Esc/F 行、粘滞修饰键、长按连发、按键捕获）
+    ├── HidImeEditText.java    系统输入法到 HID 的桥接编辑器
+    ├── MouseButtonBar.java    普通模式触摸板下方的左/中/右键与中键滚动
+    ├── FloatingControlView.java 长按=持续按键、编辑模式拖动
     ├── TouchpadView.java      相对移动、双指滚动、点击手势
     ├── SplitPaneLayout.java   四向分区布局
     ├── FloatingLayer.java     悬浮控件层

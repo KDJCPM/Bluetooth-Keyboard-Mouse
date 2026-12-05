@@ -41,6 +41,7 @@ public final class HidImeEditText extends EditText {
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         setImeOptions(EditorInfo.IME_ACTION_NONE);
+        setShowSoftInputOnFocus(true);
     }
 
     public void showIme() {
@@ -52,7 +53,12 @@ public final class HidImeEditText extends EditText {
         if (imm == null) {
             return;
         }
-        postDelayed(() -> imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT), 120);
+        postDelayed(() -> {
+            boolean shown = imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+            if (!shown) {
+                imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0);
+            }
+        }, 120);
     }
 
     @Override
